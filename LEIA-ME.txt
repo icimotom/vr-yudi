@@ -44,3 +44,21 @@ Versões (backup)
 - No GitHub: arraste a pasta "versoes" inteira em Add file > Upload files. Cada versão ganha o próprio endereço:
   https://icimotom.github.io/vr-yudi/versoes/laboratorio-vr-v2.html
 - A tela inicial do jogo mostra o número da versão.
+
+Modelos do Blender (versões 4 e 5)
+- A pasta "modelos" tem a casa, o carro e a praça (arquivos .glb), a luz pré-calculada (.jpg) e praca.json (árvores e colisões). Ela precisa ir para o GitHub junto.
+- Sem a pasta "modelos" (por exemplo no tiiny.host, que só aceita um arquivo), o jogo usa a casa antiga feita em código, sozinho.
+- A pasta "blender" tem os scripts que geram casa, carro e praça. No Blender: aba Scripting > abrir o .py > Run Script.
+
+Carro (versão 5)
+- Feche a mão: acelera, e o ponto onde ela fechou vira o centro do volante. Mova a mão para os lados para virar e volte ao centro para seguir reto.
+- Duas mãos fechadas: gire as duas como um volante.
+- Mão aberta freia. 👍 troca entre frente e ré (com o carro quase parado).
+- Menu > Movimento: Acelerador (mão fechada ou automático), velocidade máxima (20, 35 ou 50 km/h), assistência de direção, câmera de dentro ou de fora.
+
+A ilha (versão 6)
+- Anel externo: estrada de 12 m, em curva, com cerca de 530 m de volta. Menu > Jogo > Ir para > Anel coloca você no carro já no anel.
+- Três avenidas largas ligam a rua do quarteirão ao anel (norte, leste e oeste).
+- Praia, mar, farol, píer e montanhas no horizonte. Use Gráficos > Distância de visão 250 ou 400 m para ver o horizonte.
+- Sair do carro: com o carro parado, faça 👎.
+- Menu > Pesquisa > Treino de direção: 10 feixes verdes no anel; registra tempo, batidas e desvio da faixa.
