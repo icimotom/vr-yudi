@@ -22,3 +22,19 @@ Jogos e testes em VR para óculos de celular (tipo Cardboard), feitos em HTML. C
 4. No iPhone: Compartilhar → Adicionar à Tela de Início, para tela cheia.
 
 No Laboratório: ✌️ abre o menu · 🤏 pinça clica, puxa e atira · ✊ pega · ✋ solta · 👎 solta arma · 👍 troca a marcha do carro.
+
+## Pesquisa (Laboratório VR → menu → aba Pesquisa)
+
+- **Escala 1:1 em metros.** Altura dos olhos ajustável (1,20 a 1,70 m) e grade de 1 m no chão para conferir.
+- **Gravação de dados:** amostras a 20 Hz (posição e rotação da cabeça, velocidade, as duas mãos) e uma lista de eventos com tempo em milissegundos. Ao parar, aparecem no alto da tela os botões para baixar dois arquivos CSV. Nada é enviado para a internet.
+- **Código do participante:** acrescente `?p=CODIGO` ao endereço, por exemplo `.../laboratorio-vr.html?p=P01`. O código entra no nome dos arquivos.
+- **Pista de 10 m:** cronometra a travessia entre duas linhas (tempo, velocidade média, comprimento do caminho, desvio lateral médio).
+- **Teste de alcance:** 10 alvos a 42 cm em posições fixas (tempo por alvo e eficiência do caminho da mão).
+
+### Colunas de `*_amostras.csv`
+`t_ms`, `cabeca_x/y/z` (m), `guinada/inclinacao/rolagem_graus`, `velocidade_mps`, `no_carro`, `carro_mps` e, para cada mão (`maoE_`, `maoD_`): `visivel`, `u`, `v` (posição na imagem, 0 a 1), `dist_m` (estimada), `x`, `y`, `z` (m, em relação à cabeça), `pinca_razao`, `punho`, `pinca`, `gesto`.
+
+### Limites conhecidos
+- O andar é virtual (com a mão), não é marcha real.
+- A distância da mão é estimada por uma câmera só; direção (u, v) e tempos são as medidas confiáveis.
+- A mão é lida 15 vezes por segundo. Antes de usar em estudo, validar contra uma referência.

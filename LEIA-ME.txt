@@ -31,3 +31,16 @@ Testar no Mac sem óculos
 - Abra laboratorio-vr.html pelo link do site no Chrome do Mac, toque em "Testar sem óculos".
 - Teclado: W A S D andam, setas giram, M abre o menu, E entra/sai do carro.
 - Arraste o mouse para olhar. A webcam do Mac também reconhece as mãos, mas como ela fica de frente para você, esquerda e direita da mão saem invertidas.
+
+Pesquisa (Laboratório VR)
+- Menu (✌️) → aba Pesquisa: gravar dados, Pista de 10 m, Teste de alcance, altura dos olhos, grade de 1 m.
+- Código do participante: abra com ?p=P01 no fim do endereço (ex.: .../laboratorio-vr.html?p=P01).
+- Ao parar a gravação, tire o celular do óculos e toque em "Baixar" no alto da tela (2 arquivos CSV).
+- Os dados ficam só no aparelho; nada é enviado para a internet.
+
+Versões (backup)
+- laboratorio-vr.html é sempre a versão mais nova.
+- A pasta "versoes" guarda uma cópia numerada de cada versão (v1, v2, v3...). Essas cópias nunca são alteradas.
+- No GitHub: arraste a pasta "versoes" inteira em Add file > Upload files. Cada versão ganha o próprio endereço:
+  https://icimotom.github.io/vr-yudi/versoes/laboratorio-vr-v2.html
+- A tela inicial do jogo mostra o número da versão.
