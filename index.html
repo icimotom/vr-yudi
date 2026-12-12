@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1408">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="VR Yudi">
+<title>VR Yudi</title>
+<meta name="claude:search" content="Página inicial de uma coleção de jogos e testes em VR para óculos de celular controlados pela cabeça e pelas mãos: Laboratório VR, Treino das mãos, O Farol das Estrelas e testes de câmera. Cada cartão abre um jogo.">
+<style>
+:root{color-scheme:dark;--bg:#0b1408;--card:#16240f;--ink:#eef5e8;--mut:#b8c7ad;--acc:#ffcf4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:760px;margin:0 auto}
+h1{font-size:clamp(34px,8vw,52px);line-height:1.05;margin:12px 0 6px}
+h1 span{color:var(--acc)}
+.lead{color:var(--mut);margin:0 0 22px;max-width:60ch}
+a.card{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:16px;margin:0 0 12px;color:var(--ink);text-decoration:none;min-height:44px;border:2px solid transparent}
+a.card:hover,a.card:focus-visible{border-color:var(--acc);outline:none}
+.ico{font-size:40px;line-height:1;text-align:center}
+.card b{font-size:19px;display:block}
+.card small{color:var(--mut);font-size:15px;display:block}
+a.main{background:var(--acc);color:#201700}
+a.main small{color:#3d2e00}
+h2{font-size:20px;margin:28px 0 8px}
+ol{padding-left:20px;color:var(--mut);margin:0}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>VR <span>Yudi</span></h1>
+  <p class="lead">Jogos e testes em VR para óculos de celular, controlados pela cabeça e pelas mãos. Abra no Safari ou no Chrome do celular, com o celular deitado.</p>
+
+  <a class="card main" href="laboratorio-vr.html"><span class="ico">🧪</span><span><b>Laboratório VR</b><small>Com tutorial guiado. Quarteirão, carro, casa, pistola, espada, escudo e menu de qualidade gráfica.</small></span></a>
+  <a class="card" href="treino-maos.html"><span class="ico">✋</span><span><b>Treino das mãos</b><small>Tutorial narrado: tocar, pegar e soltar cristais na cesta.</small></span></a>
+  <a class="card" href="farol-vr.html"><span class="ico">🗼</span><span><b>O Farol das Estrelas</b><small>Aventura só com a cabeça: encarar, acenar, olhar para baixo para andar.</small></span></a>
+  <a class="card" href="gestos-teste.html"><span class="ico">👍</span><span><b>Teste de gestos</b><small>A câmera diz em voz alta o gesto da mão que entendeu.</small></span></a>
+  <a class="card" href="varinha-teste.html"><span class="ico">🪄</span><span><b>Teste da varinha colorida</b><small>Segue um objeto de cor forte, sem inteligência artificial.</small></span></a>
+
+  <h2>Antes de jogar</h2>
+  <ol>
+    <li>Abra este site no Safari (iPhone) ou no Chrome (Android), não dentro de outro app.</li>
+    <li>Aceite os pedidos de câmera e de movimento.</li>
+    <li>Desative o bloqueio de rotação e deite o celular no óculos.</li>
+    <li>No iPhone, use Compartilhar → Adicionar à Tela de Início para abrir em tela cheia.</li>
+  </ol>
+</main>
+</body>
+</html>

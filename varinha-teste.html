@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Varinha VR">
+<title>Teste da varinha colorida</title>
+<meta name="claude:search" content="Página de teste que usa a câmera traseira do celular para seguir um objeto de cor forte (bola, caneta, varinha) sem inteligência artificial, só pela cor. Mostra a imagem em tela dividida para óculos VR de celular e fala em voz alta para que lado o objeto está, se a varinha está inclinada ou se foi aproximada.">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8ecff}
+canvas#cv{display:block;width:100vw;height:100vh}
+video{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none}
+#menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;box-sizing:border-box;text-align:center;background:radial-gradient(ellipse at 50% 25%,#1d2c6e 0%,#070a1e 60%,#000 100%);overflow:auto}
+#menu h1{margin:0;font-size:clamp(24px,5vw,38px);line-height:1.05}
+#menu h1 span{color:#7dff9a}
+#menu p{margin:0;max-width:560px;font-size:15px;line-height:1.45;color:#c3ccf0}
+#menu ul{margin:0;padding:0;list-style:none;font-size:15px;color:#c9d2f5;line-height:1.7;text-align:left;max-width:560px}
+.btn{appearance:none;border:0;border-radius:14px;padding:14px 22px;font-size:17px;font-weight:700;cursor:pointer;min-width:260px;min-height:48px}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pri{background:#7dff9a;color:#04200c}
+.sec{background:#2a3570;color:#e8ecff}
+label{font-size:15px;color:#c9d2f5;display:flex;gap:8px;align-items:center}
+#status{font-size:14px;color:#ffd76a;min-height:20px;max-width:560px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;background:rgba(3,5,18,.8)}
+#bar button{appearance:none;border:0;border-radius:12px;min-height:44px;padding:8px 14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer}
+#bar .sw{width:44px;padding:0;border:3px solid transparent}
+#bar .sw.on{border-color:#fff}
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>Teste da <span>varinha colorida</span></h1>
+  <p>Sem inteligência artificial: a câmera só procura uma cor forte. Use um objeto de cor bem viva que não exista no resto do ambiente, como uma bola de tênis verde-limão, uma caneta marca-texto ou um palito com fita colorida.</p>
+  <ul>
+    <li>⬅️➡️⬆️⬇️ <b>Onde</b> o objeto está na sua visão</li>
+    <li>↩️↪️ <b>Inclinar</b> um objeto comprido, como um volante</li>
+    <li>🫸 <b>Aproximar</b> o objeto da câmera, como quem empurra</li>
+  </ul>
+  <p>Primeiro calibre na mão: ponha o objeto no círculo do centro e toque em "Usar cor do centro". A cor fica salva para o teste no óculos.</p>
+  <label><input type="checkbox" id="voice" checked> Falar o que acontece</label>
+  <button class="btn pri" id="goMono">📱 Calibrar e testar na mão</button>
+  <button class="btn sec" id="goVR">🥽 Testar no óculos</button>
+  <p id="status"></p>
+</div>
+<div id="bar">
+  <button id="calib" style="background:#2b8a4a">🎯 Usar cor do centro</button>
+  <button class="sw" data-p="lima" style="background:#b6ff2e" aria-label="Verde-limão"></button>
+  <button class="sw" data-p="verde" style="background:#18c45a" aria-label="Verde"></button>
+  <button class="sw" data-p="azul" style="background:#1d6bff" aria-label="Azul"></button>
+  <button class="sw" data-p="rosa" style="background:#ff2fb4" aria-label="Rosa"></button>
+  <button class="sw" data-p="amarelo" style="background:#ffd91a" aria-label="Amarelo"></button>
+  <button id="mask" style="background:#2a3570">👁 Máscara</button>
+  <button id="toVR" style="background:#2a3570">🥽 Óculos</button>
+</div>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="cv"></canvas>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d'), video=$('cam');
+let inFrame=false; try{inFrame=window.self!==window.top;}catch(e){inFrame=true;}
+
+/* ---- cor alvo (HSV) ---- */
+const PRESETS={
+  lima:{h:72,tol:20,minS:0.45,minV:0.35},
+  verde:{h:135,tol:22,minS:0.4,minV:0.25},
+  azul:{h:215,tol:18,minS:0.45,minV:0.25},
+  rosa:{h:320,tol:20,minS:0.45,minV:0.3},
+  amarelo:{h:52,tol:10,minS:0.5,minV:0.45}
+};
+let target=PRESETS.lima, preset='lima', baseArea=0;
+try{const s=JSON.parse(localStorage.getItem('varinha-cor')||'null');if(s&&typeof s.h==='number'){target=s.t;preset=s.p;baseArea=s.a||0;}}catch(e){}
+function save(){try{localStorage.setItem('varinha-cor',JSON.stringify({h:target.h,t:target,p:preset,a:baseArea}));}catch(e){}}
+function markSwatch(){document.querySelectorAll('#bar .sw').forEach(b=>b.classList.toggle('on',b.dataset.p===preset));}
+
+/* ---- som e voz ---- */
+let actx=null, ptVoice=null, voiceOn=true;
+function beep(f,d=0.25){if(!actx)return;const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.13,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d+0.05);}
+function pickVoice(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices();ptVoice=vs.find(v=>/pt[-_]BR/i.test(v.lang))||vs.find(v=>/^pt/i.test(v.lang))||null;}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function speak(t){if(!voiceOn||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';if(ptVoice)u.voice=ptVoice;u.rate=1.15;speechSynthesis.speak(u);}catch(e){}}
+
+/* ---- processamento (imagem pequena) ---- */
+const PW=160, PH=120;
+const pc=document.createElement('canvas'); pc.width=PW; pc.height=PH;
+const pctx=pc.getContext('2d',{willReadFrequently:true});
+const mask=new Uint8Array(PW*PH);
+const maskImg=ctx.createImageData?new ImageData(PW,PH):null;
+const mc=document.createElement('canvas'); mc.width=PW; mc.height=PH; const mctx=mc.getContext('2d');
+
+function rgb2hsv(r,g,b){
+  const mx=r>g?(r>b?r:b):(g>b?g:b), mn=r<g?(r<b?r:b):(g<b?g:b), d=mx-mn;
+  let h=0;
+  if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
+  return [h,mx?d/mx:0,mx/255];
+}
+function hueDist(a,b){const d=Math.abs(a-b)%360;return d>180?360-d:d;}
+
+let obj=null; // {x,y,area,angle,elong}
+let showMask=false;
+function analyze(){
+  const vw=video.videoWidth,vh=video.videoHeight; if(!vw)return;
+  pctx.drawImage(video,0,0,PW,PH);
+  const px=pctx.getImageData(0,0,PW,PH).data;
+  const {h:th,tol,minS,minV}=target;
+  let m00=0,m10=0,m01=0,m20=0,m02=0,m11=0;
+  for(let i=0,j=0;i<px.length;i+=4,j++){
+    const [h,s,v]=rgb2hsv(px[i],px[i+1],px[i+2]);
+    const ok=s>=minS&&v>=minV&&hueDist(h,th)<=tol;
+    mask[j]=ok?1:0;
+    if(ok){const x=j%PW,y=(j/PW)|0;m00++;m10+=x;m01+=y;m20+=x*x;m02+=y*y;m11+=x*y;}
+  }
+  if(showMask&&maskImg){const d=maskImg.data;for(let j=0;j<mask.length;j++){const k=j*4;d[k]=0;d[k+1]=255;d[k+2]=120;d[k+3]=mask[j]?170:0;}mctx.putImageData(maskImg,0,0);}
+  if(m00<25){obj=null;return;}
+  const cx=m10/m00, cy=m01/m00;
+  const mu20=m20/m00-cx*cx, mu02=m02/m00-cy*cy, mu11=m11/m00-cx*cy;
+  const angle=0.5*Math.atan2(2*mu11,mu20-mu02); // eixo principal
+  const c=Math.sqrt(4*mu11*mu11+(mu20-mu02)**2);
+  const l1=(mu20+mu02+c)/2, l2=Math.max(1e-6,(mu20+mu02-c)/2);
+  const area=m00/(PW*PH);
+  // espalhamento muito grande = ruído no ambiente todo
+  const spread=Math.sqrt(l1)/PW;
+  if(spread>0.35&&area>0.25){obj=null;return;}
+  const n={x:(cx/PW)*2-1,y:(cy/PH)*2-1,area,angle,elong:Math.sqrt(l1/l2)};
+  if(obj){for(const k of ['x','y','area']) n[k]=obj[k]*0.5+n[k]*0.5;}
+  obj=n;
+}
+function calibrate(){
+  const vw=video.videoWidth; if(!vw)return false;
+  pctx.drawImage(video,0,0,PW,PH);
+  const R=8, x0=PW/2-R, y0=PH/2-R;
+  const px=pctx.getImageData(x0,y0,R*2,R*2).data;
+  let sx=0,sy=0,ss=0,sv=0,n=0;
+  for(let i=0;i<px.length;i+=4){
+    const [h,s,v]=rgb2hsv(px[i],px[i+1],px[i+2]);
+    if(s<0.3||v<0.2)continue;
+    sx+=Math.cos(h*Math.PI/180); sy+=Math.sin(h*Math.PI/180); ss+=s; sv+=v; n++;
+  }
+  if(n<30){speak('A cor está fraca demais. Use um objeto de cor mais viva, ou mais luz.');flashMsg('Cor fraca demais: use um objeto mais vivo ou mais luz');return false;}
+  let h=Math.atan2(sy,sx)*180/Math.PI; if(h<0)h+=360;
+  target={h,tol:16,minS:Math.max(0.3,ss/n*0.55),minV:Math.max(0.15,sv/n*0.45)};
+  preset='custom'; markSwatch();
+  setTimeout(()=>{analyze();baseArea=obj?obj.area:0;save();},200);
+  speak('Cor calibrada.'); beep(988,0.4); flashMsg('Cor calibrada ✓');
+  return true;
+}
+
+/* ---- estados e eventos ---- */
+const ZN={centro:'Centro',esquerda:'Esquerda',direita:'Direita',cima:'Cima',baixo:'Baixo'};
+let state={seen:false,zone:'',tilt:'',push:false}, cand={}, streaks={}, msg='', msgT=0;
+const log=[];
+function flashMsg(t){msg=t;msgT=1.8;}
+function readState(){
+  if(!obj)return {seen:false,zone:'',tilt:'',push:false};
+  const DZ=0.35; let zone='centro';
+  if(Math.abs(obj.x)>Math.abs(obj.y)){if(obj.x<-DZ)zone='esquerda';else if(obj.x>DZ)zone='direita';}
+  else{if(obj.y<-DZ)zone='cima';else if(obj.y>DZ)zone='baixo';}
+  let tilt='';
+  if(obj.elong>2.2){
+    // ângulo em relação à vertical (graus): positivo = topo inclinado para a direita
+    let a=obj.angle*180/Math.PI; // eixo em relação à horizontal
+    let fromV=a>0?90-a:-90-a; fromV=-fromV;
+    if(fromV>90)fromV-=180; if(fromV<-90)fromV+=180;
+    if(fromV>22)tilt='direita'; else if(fromV<-22)tilt='esquerda'; else tilt='reto';
+  }
+  const push=baseArea>0&&obj.area>baseArea*1.9;
+  return {seen:true,zone,tilt,push};
+}
+function event(text,f){beep(f);speak(text);log.unshift(new Date().toLocaleTimeString('pt-BR')+'  '+text);if(log.length>6)log.pop();}
+function updateState(){
+  const s=readState();
+  for(const k of ['seen','zone','tilt','push']){
+    const key=String(s[k]);
+    if(cand[k]===key)streaks[k]=(streaks[k]||0)+1; else{cand[k]=key;streaks[k]=1;}
+    const need=k==='seen'&&!s.seen?6:3;
+    if(streaks[k]>=need&&String(state[k])!==key){
+      state[k]=s[k];
+      if(k==='seen') event(s.seen?'Achei':'Perdi',s.seen?660:330);
+      else if(!state.seen) continue;
+      else if(k==='zone'&&s.zone) event(ZN[s.zone],520);
+      else if(k==='tilt'&&(s.tilt==='esquerda'||s.tilt==='direita')) event('Inclinado para a '+s.tilt,740);
+      else if(k==='push'&&s.push) event('Empurrou',880);
+    }
+  }
+}
+
+/* ---- desenho ---- */
+let stereo=false, running=false;
+function fit(){const dpr=Math.min(window.devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;}
+addEventListener('resize',fit); fit();
+
+function drawView(x0,w,h){
+  const vw=video.videoWidth,vh=video.videoHeight; if(!vw)return;
+  const s=Math.max(w/vw,h/vh), dw=vw*s, dh=vh*s, ox=x0+(w-dw)/2, oy=(h-dh)/2;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0,0,w,h); ctx.clip();
+  ctx.drawImage(video,ox,oy,dw,dh);
+  if(showMask){ctx.imageSmoothingEnabled=false;ctx.drawImage(mc,ox,oy,dw,dh);ctx.imageSmoothingEnabled=true;}
+  const u=Math.min(w,h), cx=x0+w/2, cy=h/2;
+  // zona morta
+  ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.lineWidth=2;
+  ctx.strokeRect(cx-dw*0.175,cy-dh*0.175,dw*0.35,dh*0.35);
+  ctx.beginPath(); ctx.arc(cx,cy,u*0.04,0,6.283); ctx.stroke();
+  if(obj){
+    const px=ox+(obj.x+1)/2*dw, py=oy+(obj.y+1)/2*dh;
+    ctx.fillStyle='#7dff9a'; ctx.beginPath(); ctx.arc(px,py,u*0.025,0,6.283); ctx.fill();
+    if(obj.elong>2.2){
+      const L=u*0.18, ca=Math.cos(obj.angle), sa=Math.sin(obj.angle);
+      ctx.strokeStyle='#7dff9a'; ctx.lineWidth=Math.max(3,u*0.012);
+      ctx.beginPath(); ctx.moveTo(px-ca*L,py-sa*L); ctx.lineTo(px+ca*L,py+sa*L); ctx.stroke();
+    }
+  }
+  // rótulo
+  let label;
+  if(msgT>0) label=msg;
+  else if(!state.seen) label='procurando a cor…';
+  else{
+    label=ZN[state.zone]||'';
+    if(state.tilt==='esquerda'||state.tilt==='direita') label+=' · inclinado '+(state.tilt==='esquerda'?'↩️':'↪️');
+    if(state.push) label+=' · 🫸 perto';
+  }
+  const fsz=Math.round(u*0.065);
+  ctx.font=`700 ${fsz}px system-ui,-apple-system,Roboto,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const tw=Math.min(ctx.measureText(label).width+fsz,w*0.92), by=h*(stereo?0.8:0.72);
+  ctx.fillStyle='rgba(4,8,28,0.8)'; ctx.fillRect(cx-tw/2,by-fsz*0.8,tw,fsz*1.6);
+  ctx.fillStyle=state.seen?'#7dff9a':'#fff'; ctx.fillText(label,cx,by,w*0.88);
+  ctx.font=`500 ${Math.round(u*0.03)}px system-ui,sans-serif`; ctx.fillStyle='rgba(255,255,255,0.75)';
+  ctx.fillText(`${procFps.toFixed(0)} leituras/s · ${procMs.toFixed(1)} ms`+(calT>0?` · calibrando em ${Math.ceil(calT)}…`:''),cx,h*0.1);
+  if(!stereo&&log.length){
+    ctx.textAlign='left'; ctx.font=`500 ${Math.round(u*0.034)}px system-ui,sans-serif`; ctx.fillStyle='#fff';
+    log.forEach((l,i)=>ctx.fillText(l,x0+16,h*0.18+i*u*0.05));
+  }
+  ctx.restore();
+}
+
+/* ---- loop ---- */
+let last=0, procMs=0, procFps=0, cnt=0, fpsT=performance.now(), prevT=performance.now(), calT=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.1,(now-prevT)/1000); prevT=now;
+  if(!running)return;
+  if(video.readyState>=2&&now-last>=66){
+    last=now; const t0=performance.now();
+    analyze(); updateState();
+    procMs=procMs*0.85+(performance.now()-t0)*0.15; cnt++;
+  }
+  if(now-fpsT>1000){procFps=cnt*1000/(now-fpsT);cnt=0;fpsT=now;}
+  if(msgT>0)msgT-=dt;
+  if(calT>0){calT-=dt;if(calT<=0)calibrate();}
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  if(stereo){const w=cv.width/2;drawView(0,w,cv.height);drawView(w,w,cv.height);ctx.fillStyle='#222';ctx.fillRect(w-1,0,2,cv.height);}
+  else drawView(0,cv.width,cv.height);
+}
+requestAnimationFrame(loop);
+
+/* ---- início ---- */
+function status(t){$('status').textContent=t;}
+if(inFrame) status('⚠️ Aberto dentro de outro app: aqui a câmera fica bloqueada. Abra o link no Safari ou no Chrome.');
+else if(!window.isSecureContext) status('⚠️ Esta página precisa estar em https para usar a câmera.');
+function setStereo(v){stereo=v;$('bar').style.display=v?'none':'flex';}
+async function go(vr){
+  voiceOn=$('voice').checked;
+  try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  if(voiceOn&&'speechSynthesis' in window){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
+  if(vr){try{const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;const p=f&&f.call(el);if(p&&p.then)p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});}catch(e){}}
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}
+  status('Pedindo acesso à câmera…');
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});
+    video.srcObject=s; await video.play();
+  }catch(e){status('❌ Câmera bloqueada ou indisponível ('+(e.name||'erro')+'). Abra em https, no Safari ou no Chrome, e toque em Permitir.');return;}
+  $('menu').style.display='none'; running=true; setStereo(vr); markSwatch();
+  speak(vr?'Pronto. Toque na tela para calibrar a cor com o objeto no centro.':'Pronto. Ponha o objeto no círculo e toque em usar cor do centro.');
+}
+$('goMono').addEventListener('click',()=>go(false));
+$('goVR').addEventListener('click',()=>go(true));
+$('calib').addEventListener('click',()=>calibrate());
+$('mask').addEventListener('click',()=>{showMask=!showMask;});
+$('toVR').addEventListener('click',()=>{setStereo(true);try{const el=document.documentElement,f=el.requestFullscreen||el.webkitRequestFullscreen;const p=f&&f.call(el);if(p&&p.catch)p.catch(()=>{});}catch(e){}speak('Modo óculos. Toque na tela para calibrar de novo.');});
+document.querySelectorAll('#bar .sw').forEach(b=>b.addEventListener('click',()=>{preset=b.dataset.p;target=PRESETS[preset];baseArea=0;save();markSwatch();speak('Cor trocada.');}));
+// no modo óculos, tocar na tela (ou o botão do óculos) calibra depois de 2 segundos
+cv.addEventListener('click',()=>{if(running&&stereo&&calT<=0){calT=2;speak('Segure o objeto no centro.');}});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+VR Yudi - jogos e testes em VR para óculos de celular
+=====================================================
+
+Arquivos
+- VR-Yudi-completo.html . TUDO num arquivo só (este é o que vai para o tiiny.host)
+- index.html ............ página inicial com links (para sites que aceitam vários arquivos)
+- laboratorio-vr.html ... Laboratório VR (carro, casa, armas, menu de qualidade)
+- treino-maos.html ...... tutorial para pegar e soltar objetos com a mão
+- farol-vr.html ......... O Farol das Estrelas (controle só pela cabeça)
+- gestos-teste.html ..... teste de reconhecimento de gestos
+- varinha-teste.html .... teste de objeto colorido (sem IA)
+
+Como colocar no ar (tiiny.host aceita só um .html)
+1. Envie o arquivo VR-Yudi-completo.html no tiiny.host.
+   Ele já tem a página inicial e todos os jogos dentro dele.
+2. Abra o link no Safari do celular e toque no jogo.
+3. Para voltar à lista de jogos, recarregue a página.
+(Quer só o jogo principal? Envie apenas laboratorio-vr.html.)
+(Os outros .html e o .zip são as peças separadas, para sites que aceitam vários arquivos.)
+
+Importante
+- Precisa de https (os sites acima já dão).
+- Abra no Safari ou no Chrome, não dentro de outro app: lá a câmera e o giroscópio ficam bloqueados.
+- No iPhone, aceite "movimento e orientação" e a câmera quando pedir.
+- Dentro do VR: sinal de paz (✌️) ou tocar na tela abre o menu do Laboratório.
+- Laboratório: marque "Começar com o tutorial guiado" na tela inicial (ou menu → Jogo → Tutorial).
+- Gestos principais: 🤏 pinça clica/puxa/atira · ✊ pega · ✋ solta · 👎 solta arma · 👍 troca marcha do carro.
+- Mão esquerda aparece azul e a direita laranja.
+
+Testar no Mac sem óculos
+- Abra laboratorio-vr.html pelo link do site no Chrome do Mac, toque em "Testar sem óculos".
+- Teclado: W A S D andam, setas giram, M abre o menu, E entra/sai do carro.
+- Arraste o mouse para olhar. A webcam do Mac também reconhece as mãos, mas como ela fica de frente para você, esquerda e direita da mão saem invertidas.
