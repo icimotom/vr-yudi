@@ -471,7 +471,7 @@ const HELP=['✌️ Paz ou tocar na tela: abre e fecha este menu',
  '✊ Fechar a mão perto de algo: pega · ✋ abrir: solta ou arremessa',
  '👎 Polegar para baixo: solta arma, espada ou escudo',
  '🔫 A arma fica no canto: mova a mão para mirar, pinça atira',
- '🚶 Modo Punho: feche a mão e empurre como um joystick',
+ '🚶 Andar: feche a mão no ar e levante ou empurre o punho · abra para parar',
  '🚗 Carro: mão fechada acelera, mão para os lados vira',
  '🚗 Mão aberta freia · 👍 troca entre frente e ré',
  '🔵 Mão esquerda azul · 🟠 mão direita laranja',
@@ -1100,12 +1100,15 @@ function handLogic(h,dt,moveAcc){
   const fwd=tmpD.set(-Math.sin(headWorldYaw()),0,-Math.cos(headWorldYaw())), right=new V3(-fwd.z,0,fwd.x);
   if(S.loco==='joystick'){
     if(h.fist){
-      if(!h.joy)h.joy={u:h.u,v:h.v};
-      let du=h.u-h.joy.u, dv=h.v-h.joy.v; const dz=0.035;
+      // o ponto onde a mão fechou vira o centro do joystick
+      if(!h.joy)h.joy={u:h.u,v:h.v,d:h.raw};
+      let du=h.u-h.joy.u, dv=h.v-h.joy.v, dd=h.raw-h.joy.d; const dz=0.035;
       du=Math.abs(du)<dz?0:(du-Math.sign(du)*dz)*12; dv=Math.abs(dv)<dz?0:(dv-Math.sign(dv)*dz)*12;
-      const mv=new V3().addScaledVector(fwd,clamp(-dv,-1.6,1.6)).addScaledVector(right,clamp(du,-1,1));
+      dd=Math.abs(dd)<0.05?0:(dd-Math.sign(dd)*0.05)*12;   // empurrar para longe também anda
+      const fw=clamp(-dv+dd,-1.6,1.6); h.joyOn=fw!==0||du!==0;
+      const mv=new V3().addScaledVector(fwd,fw).addScaledVector(right,clamp(du,-1,1));
       if(mv.length()>1.6)mv.setLength(1.6); moveAcc.addScaledVector(mv,S.speed);
-    } else h.joy=null;
+    } else {h.joy=null;h.joyOn=false;}
   } else if(S.loco==='apontar'){
     if(h.pointing){const d=new V3(rdir.x,0,rdir.z);if(d.lengthSq()>1e-4)moveAcc.addScaledVector(d.normalize(),S.speed);}
   } else if(S.loco==='teleporte'){
@@ -1302,7 +1305,7 @@ async function runTutorial(){
     await step('Feche o menu: ✌️ de novo, ou pinça no X','Aqui você muda gráficos, jeito de andar e mais. Para fechar, faça paz de novo, ou pinça no X vermelho.',()=>!menuOpen);
     // andar
     place(-6,14,-6,0);
-    await step('Andar: feche a mão e empurre para frente. Vá até o feixe verde','Para andar, feche a mão e empurre para frente, como um joystick. Mais longe, mais rápido. Vá até o feixe verde.',()=>Math.hypot(rig.position.x+6,rig.position.z-3)<1.8,new V3(-6,1,3));
+    await step('Andar: feche a mão no ar e levante o punho um pouco. Abra para parar','Para andar, feche a mão no ar: esse ponto vira o centro de um joystick. Levante o punho uns cinco centímetros, ou empurre para a frente, e você anda para onde está olhando. Quanto mais longe do centro, mais rápido. Abra a mão para parar. Vá até o feixe verde.',()=>Math.hypot(rig.position.x+6,rig.position.z-3)<1.8,new V3(-6,1,3));
     // porta
     place(0,31.4,0,33);
     await step('Abra a porta: pinça nela, ou feche a mão na maçaneta e puxe','Abra a porta da casa. Faça pinça nela de longe, ou feche a mão na maçaneta dourada e puxe.',()=>door.angle<-0.5,new V3(0,1.2,33));
@@ -1473,7 +1476,7 @@ function frame(){
     else if(!seen.length){t='✋ procurando a mão';c='#a6d6ff';}
     else{const h=seen.find(x=>x.status!=='ok');
       if(h){t=h.status==='near'?'↔ mão perto demais':h.status==='far'?'↔ mão longe demais':'⚠ mão saindo da câmera';c='#ffcf4a';}
-      else t=hands.filter(x=>x.seen||x.held).map(x=>(x.i===0?'🔵 ':'🟠 ')+(x.held?x.held.label:x.fist?'fechada':x.pinch?'pinça':x.pointing?'apontando':'aberta')).join(' · ');}
+      else t=hands.filter(x=>x.seen||x.held).map(x=>(x.i===0?'🔵 ':'🟠 ')+(x.held?x.held.label:x.joyOn?'🚶 andando':x.fist?'fechada':x.pinch?'pinça':x.pointing?'apontando':'aberta')).join(' · ');}
     drawChip(t,c);
   }
   // estatísticas
