@@ -9,7 +9,7 @@ const LADOS = [['.L', 1], ['.R', -1]], suave = x => { x = preso01(x); return x *
 
 /* filtro "um euro": com o ponto parado segura o tremor da leitura; com o ponto rapido quase nao atrasa */
 class Euro {
-  constructor(parado = 1.3, solto = 2.6) { this.p = parado; this.s = solto; this.x = null; }
+  constructor(parado = 1.0, solto = 1.8) { this.p = parado; this.s = solto; this.x = null; }
   passa(v, t) {
     if (!this.x) { this.x = v.clone(); this.b = v.clone(); this.d = V3(0, 0, 0); this.t = t; return this.x; }
     const dt = Math.max(.004, t - this.t), al = (fc) => { const r = 2 * Math.PI * fc * dt; return r / (r + 1); }; this.t = t;
@@ -20,9 +20,11 @@ class Euro {
 class Copia {
   /* giro que leva os eixos parados ate (lateral, cima) */
   static eixos(x, cima) { x = nz(x.clone()); cima = nz(cima.clone().addScaledVector(x, -cima.dot(x))); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, cima.clone().cross(x), cima)); }
+  /* giro firme: so anda quando o alvo se afasta mais que a zona; segura o tremor de quem esta parado sem atrasar o movimento de verdade */
+  static firma(atual, alvo, k, zona) { if (!atual) return alvo.clone(); const a = atual.angleTo(alvo); if (a > zona) atual.slerp(alvo, (1 - zona / a) * k); return atual; }
   static limita(q, graus) { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const a = 2 * Math.acos(preso01(q.w, -1, 1)), m = graus * G2R; if (a > m) q.slerp(new THREE.Quaternion(), 1 - m / a); return q; }
   constructor(b) {
-    this.b = b; this.espelho = true; this.F = {}; this.A = {}; this.Q = {}; this.V = {}; this.wP = 0; this.wB = { '.L': 0, '.R': 0 }; this.wM = { '.L': 0, '.R': 0 }; this.mao = {}; this.dq = { '.L': {}, '.R': {} }; this.rosto = null; this.cab = null; this.fix = {}; this.apoio = { '.L': true, '.R': true }; this.t = 0; this.tc = -9; this.tr = -9; this.nivel = new THREE.Quaternion(); this.prumo = null; this.fora = { '.L': V3(0, 0, 0), '.R': V3(0, 0, 0) }; this.col = null; this.anda = true; this.andando = false; this.chaoA = null; this.tch = -9; this.emAnt = {}; this.vp = {}; this.area = [-2.6, 5, -7, 7];
+    this.b = b; this.espelho = true; this.F = {}; this.Z = {}; this.A = {}; this.Q = {}; this.V = {}; this.wP = 0; this.wB = { '.L': 0, '.R': 0 }; this.wM = { '.L': 0, '.R': 0 }; this.mao = {}; this.dq = { '.L': {}, '.R': {} }; this.rosto = null; this.cab = null; this.fix = {}; this.apoio = { '.L': true, '.R': true }; this.t = 0; this.tc = -9; this.tr = -9; this.nivel = new THREE.Quaternion(); this.prumo = null; this.fora = { '.L': V3(0, 0, 0), '.R': V3(0, 0, 0) }; this.col = null; this.anda = true; this.andando = false; this.chaoA = null; this.tch = -9; this.emAnt = {}; this.vp = {}; this.area = [-2.6, 5, -7, 7];
     const H = b.H, X = V3(1, 0, 0), m = (a, c) => H[a].clone().add(H[c]).multiplyScalar(.5), ang = (a, c) => a.angleTo(c) / G2R;
     this.U = V3(H.quadril.x, H.quadril.y, 0);
     // a Jac parada, para comparar: direcao da coluna, inclinacao do nariz, pe, mao
@@ -39,7 +41,7 @@ class Copia {
     this.parada();
   }
   /* o corpo como obstaculo para a mao: tronco, coxas, cabeca (a cabeca com menos folga, para a mao chegar perto do rosto) */
-  corpo(col) { this.col = col; this.quaisMao = col.l.map(c => c.o === 'peito' ? .06 : /cintura|barriga|quadril|coxa|pescoco/.test(c.o) ? 0 : c.o === 'cabeca' ? -.08 : false); }
+  corpo(col, panos) { this.col = col; this.panos = panos || []; const H = this.b.H; this.maoPts = {}; for (const [sd] of LADOS) { const tip = H['m3' + sd].clone().multiplyScalar(1.9).addScaledVector(H['m2' + sd], -.9).sub(H['mao' + sd]); this.maoPts[sd] = [.15, .55, 1].map(f => tip.clone().multiplyScalar(f)); } this.quaisMao = col.l.map(c => c.o === 'peito' ? .06 : /cintura|barriga|quadril|coxa|pescoco/.test(c.o) ? 0 : c.o === 'cabeca' ? -.08 : false); }
   /* pontos de espera: a propria Jac, de pe, bracos soltos */
   parada() {
     const H = this.b.H, A = this.A, de = { ombro: 'braco', quadril: 'coxa', joelho: 'canela', tornoz: 'pe' }, c = H.cabeca.clone().add(V3(0, 0, .45));
@@ -55,10 +57,10 @@ class Copia {
   recebe(r, t) {
     const s = this.espelho ? -1 : 1, lado = i => (i === 0) !== this.espelho ? '.L' : '.R', J0 = p => V3(s * p.x, p.z, -p.y), J = p => J0(p).applyQuaternion(this.nivel);
     if (r.corpo) {
-      const c = r.corpo, poe = (n, p) => { this.A[n] = (this.F[n] || (this.F[n] = new Euro())).passa(J(p), t); this.V[n] = p.visibility ?? 1; };
+      const c = r.corpo, poe = (n, p) => { const v = (this.F[n] || (this.F[n] = new Euro())).passa(J(p), t), a = this.Z[n] || (this.Z[n] = v.clone()), d = v.clone().sub(a), l = d.length(); if (l > .012) a.addScaledVector(d, (l - .012) / l); this.A[n] = a; this.V[n] = p.visibility ?? 1; };   // zona morta de 1,2 cm: ponto que so treme fica parado; ponto que anda e seguido
       // prumo: a camera quase nunca esta reta. Quem esta de pe tem o quadril, na media, em cima dos pes; essa linha vira o "para cima"
       const sobe = J0(c[23]).add(J0(c[24])).sub(J0(c[27])).sub(J0(c[28])); if (Math.min(...[23, 24, 27, 28].map(i => c[i].visibility ?? 1)) > .6 && sobe.z > 0) { nz(sobe); this.prumo = this.prumo ? this.prumo.lerp(sobe, 1 - Math.exp(-preso01(t - this.tc, 0, .2) / 4)) : sobe; this.nivel = Copia.limita(new THREE.Quaternion().setFromUnitVectors(nz(this.prumo.clone()), V3(0, 0, 1)), 35); }
-      if (this.tc < 0 || t - this.tc > 1) this.F = {};                                       // voltou depois de sumir: nao arrasta o passado
+      if (this.tc < 0 || t - this.tc > 1) { this.F = {}; this.Z = {}; }                                       // voltou depois de sumir: nao arrasta o passado
       // onde a pessoa esta no chao: o tamanho dela na imagem diz a distancia da camera; a posicao do quadril na imagem diz o lado.
       // O tamanho e medido comparando os mesmos ossos no espaco (metros) e na imagem, entao agachar ou virar de lado nao engana a conta
       if (r.corpoImg) { const im = r.corpoImg, asp = r.aspecto || .75, seg = [[11, 23], [12, 24], [23, 25], [24, 26], [25, 27], [26, 28], [11, 12], [23, 24]].filter(([a, d]) => Math.min(c[a].visibility ?? 1, c[d].visibility ?? 1) > .5); let m = 0, u = 0; for (const [a, d] of seg) { m += Math.hypot(c[a].x - c[d].x, c[a].y - c[d].y); u += Math.hypot((im[a].x - im[d].x) * asp, im[a].y - im[d].y); }
@@ -92,7 +94,7 @@ class Copia {
     const ve = (lim, ...n) => Math.min(...n.map(x => V[x] ?? 0)) > lim ? 1 : 0, meio = (a, c) => Q[a].clone().add(Q[c]).multiplyScalar(.5), viu = this.estado() !== 'ninguem';
     this.wP += ((viu ? ve(.5, 'joelho.L', 'joelho.R', 'tornoz.L', 'tornoz.R') : 0) - this.wP) * lento;
     // 1. tronco: a bacia segue a linha dos quadris, o peito a linha dos ombros; a coluna reparte a diferenca
-    const qc = meio('quadril.L', 'quadril.R'), sobe = nz(meio('ombro.L', 'ombro.R').sub(qc)), Rp = Copia.eixos(Q['quadril.L'].clone().sub(Q['quadril.R']), Z.clone().lerp(sobe, .45)).multiply(this.rp0), Rc = Copia.eixos(Q['ombro.L'].clone().sub(Q['ombro.R']), sobe).multiply(this.rc0);
+    const qc = meio('quadril.L', 'quadril.R'), sobe = nz(meio('ombro.L', 'ombro.R').sub(qc)), Rp0 = Copia.eixos(Q['quadril.L'].clone().sub(Q['quadril.R']), Z.clone().lerp(sobe, .45)).multiply(this.rp0), Rc0 = Copia.eixos(Q['ombro.L'].clone().sub(Q['ombro.R']), sobe).multiply(this.rc0), kf = 1 - Math.exp(-20 * dt), Rp = this.sRp = dt > 1 ? Rp0 : Copia.firma(this.sRp, Rp0, kf, 1.2 * G2R), Rc = this.sRc = dt > 1 ? Rc0 : Copia.firma(this.sRc, Rc0, kf, 1.2 * G2R);
     const t3 = I.clone().slerp(Copia.limita(Rp.clone().invert().multiply(Rc), 80), 1 / 3), Rcw = qmul(Rp, t3, t3, t3), Rci = Rcw.clone().invert(); L.quadril.copy(Rp); for (const n of ['barriga', 'cintura', 'peito']) L[n].copy(t3);
     // 2. pernas: o pe mais baixo esta no chao; pe apoiado fica travado onde pisou, e o quadril anda em relacao a ele
     const Lj = b.lp[0] + b.lp[1], tz = H['pe.L'].z + .045, pes = LADOS.map(([sd, k]) => {
@@ -103,12 +105,13 @@ class Copia {
     const zs = pes.map(p => p.off.z + p.rel.z), zmin = Math.min(...zs), d2 = p => V3(p.off.x + p.rel.x, p.off.y + p.rel.y, 0), soma = V3(0, 0, 0), esc = 2 * Lj / (pes[0].ep + pes[1].ep); let n = 0;
     // andar: com o corpo inteiro a vista, o lugar da pessoa no chao leva a Jac pela cena. O centro da area e onde ela estava ao comecar; a area tem borda (this.area)
     const anda = this.anda && !!this.chaoA && this.agora - this.tch < .5 && this.wP > .5;
-    if (anda) { const base = V3(H.quadril.x, H.quadril.y, 0); if (!this.andando) { this.chao0 = this.chaoA.clone().sub(this.U.clone().sub(base).multiplyScalar(1 / esc)); this.chao = this.chaoA.clone(); } this.chao.lerp(this.chaoA, k1); const al = this.chao.clone().sub(this.chao0).multiplyScalar(esc).add(base); this.U.set(preso01(al.x, this.area[0], this.area[1]), preso01(al.y, base.y + this.area[2], base.y + this.area[3]), 0); } this.andando = anda;
+    if (anda) { const base = V3(H.quadril.x, H.quadril.y, 0); if (!this.andando) { this.chao0 = this.chaoA.clone().sub(this.U.clone().sub(base).multiplyScalar(1 / esc)); this.chao = this.chaoA.clone(); } { const d = this.chaoA.clone().sub(this.chao), zona = [.03, .10]; ['x', 'y'].forEach((e, i) => { const v = d[e], a = Math.abs(v) - zona[i]; if (a > 0) this.chao[e] += Math.sign(v) * a * k1; }); }   // parada, a pessoa nao e arrastada pelo tremor da leitura
+      const al = this.chao.clone().sub(this.chao0).multiplyScalar(esc).add(base); this.U.set(preso01(al.x, this.area[0], this.area[1]), preso01(al.y, base.y + this.area[2], base.y + this.area[3]), 0); } this.andando = anda;
     // pe apoiado: baixo e, andando, tambem quase parado no chao (o pe que vai para a frente passa baixo, mas rapido)
     pes.forEach((p, i) => { let ok = this.wP < .5 || zs[i] - zmin < (this.apoio[p.sd] ? .26 : .10); const em = this.U.clone().add(d2(p)); if (anda) { const a = this.emAnt[p.sd], v = this.vp[p.sd] = a && dt > 0 ? (this.vp[p.sd] || 0) * .6 + .4 * em.distanceTo(a) / dt : 0; ok = ok && v < (this.apoio[p.sd] ? 2.6 : 1.4); } this.emAnt[p.sd] = em; this.apoio[p.sd] = ok; if (ok && this.fix[p.sd] && !anda) { soma.add(this.fix[p.sd]).sub(d2(p)); n++; } });
     if (n) this.U.copy(soma.multiplyScalar(1 / n));
     const longe = V3(this.U.x - H.quadril.x, this.U.y - H.quadril.y, 0), volta = !anda && longe.length() > 1.6 ? longe.multiplyScalar(1 - Math.exp(-.8 * dt)) : null; if (volta) this.U.sub(volta);   // andou para fora da cena: volta devagar
-    b.raiz.set(this.U.x, this.U.y, tz - zmin);
+    this.rz = this.rz === undefined || dt > 1 ? tz - zmin : this.rz + (tz - zmin - this.rz) * (1 - Math.exp(-14 * dt)); b.raiz.set(this.U.x, this.U.y, this.rz);
     for (const p of pes) {
       const sd = p.sd, em = this.U.clone().add(d2(p)); if (!this.apoio[sd]) this.fix[sd] = null; else if (!this.fix[sd]) this.fix[sd] = em.clone(); else { if (volta) this.fix[sd].sub(volta); this.fix[sd].lerp(em, 1 - Math.exp(-2.5 * dt)); }
       if (this.apoio[sd]) em.lerp(this.fix[sd], .85); const hip = p.off.clone().add(b.raiz), an = V3(em.x, em.y, Math.max(tz, b.raiz.z + p.off.z + p.rel.z));
@@ -122,24 +125,27 @@ class Copia {
     }
     // 3. cabeca: pelo rosto quando ele esta sendo lido; senao por nariz e orelhas
     let Rh; if (this.cab && this.agora - this.cab.t < .5) Rh = this.cab.q; else { const xe = Q['orelha.L'].clone().sub(Q['orelha.R']), fr = Q.nariz.clone().sub(meio('orelha.L', 'orelha.R')); Rh = Copia.eixos(xe, fr.cross(xe)).multiply(this.rh0); }
-    this.Rh = (this.Rh || Rh.clone()).slerp(Rh, 1 - Math.exp(-18 * dt)); const dh = Copia.limita(Rci.clone().multiply(this.Rh), 72); L.pescoco.identity().slerp(dh, .38); L.cabeca.copy(L.pescoco).invert().multiply(dh);
+    this.Rh = dt > 1 ? Rh.clone() : Copia.firma(this.Rh, Rh, 1 - Math.exp(-11 * dt), (this.cab && this.agora - this.cab.t < .5 ? 1 : 3) * G2R); const dh = Copia.limita(Rci.clone().multiply(this.Rh), 72); L.pescoco.identity().slerp(dh, .38); L.cabeca.copy(L.pescoco).invert().multiply(dh);
     // 4. bracos: mao em relacao ao ombro, em fracoes do braco da pessoa; o cotovelo aponta para onde o dela aponta
-    for (const [sd, k] of LADOS) {
-      const o = Q['ombro' + sd], c = Q['cotovelo' + sd], p = Q['pulso' + sd], ea = (c.distanceTo(o) + p.distanceTo(c)) || 1, wb = this.wB[sd] += ((viu ? ve(.35, 'cotovelo' + sd, 'pulso' + sd) : 0) - this.wB[sd]) * lento;
+    const bracos = dtb => { for (const [sd, k] of LADOS) {
+      const o = Q['ombro' + sd], c = Q['cotovelo' + sd], p = Q['pulso' + sd], ea = (c.distanceTo(o) + p.distanceTo(c)) || 1, wb = this.wB[sd] += ((viu ? ve(.35, 'cotovelo' + sd, 'pulso' + sd) : 0) - this.wB[sd]) * (dtb ? lento : 0);
       const a = p.clone().sub(o).applyQuaternion(Rci).multiplyScalar(1 / ea), e = c.clone().sub(o).applyQuaternion(Rci).multiplyScalar(2 / ea), mix = (m, d) => m.map((x, i) => d[i] + (x - d[i]) * wb);
-      // mao fora do corpo: a leitura erra na profundidade e a mao acaba dentro da barriga ou da coxa. Se no quadro passado ela entrou, o alvo e empurrado para fora
-      const fo = this.fora[sd]; if (this.col && !this.semDesvio) { const g = b.G['mao' + sd], pm = H['m1' + sd].clone().sub(H['mao' + sd]).multiplyScalar(.5).applyQuaternion(g.q).add(g.p), X = [pm.x, pm.y, pm.z]; if (this.col.tira(X, 0, .06, this.quaisMao)) fo.add(V3(X[0] - pm.x, X[1] - pm.y, X[2] - pm.z).applyQuaternion(Rci).multiplyScalar(.9 / 1.6)); else fo.multiplyScalar(Math.exp(-4 * dt)); if (fo.length() > .5) fo.setLength(.5); } else fo.set(0, 0, 0);
+      const fo = this.fora[sd];
       const [O, Zb, E] = b.braco(k, mix([a.x * k, -a.y, a.z], [.22, .06, -.90]).map((x, i) => x + [fo.x * k, -fo.y, fo.z][i]), mix([e.x * k, -e.y, e.z], [.7, -.6, -.3]), [0, 0, 0]); L['ombro' + sd].copy(O); L['braco' + sd].copy(Zb); L['antebraco' + sd].copy(E);
       // mao: pelo leitor de maos quando ha; senao, mais grosseiro, pelos tres pontos de mao que o leitor de corpo da
-      const Ra = qmul(Rcw, O, Zb, E).invert(), M = this.mao[sd], viva = !!M && this.agora - M.t < .6, wm = this.wM[sd] += ((viva ? 1 : 0) - this.wM[sd]) * (1 - Math.exp(-9 * dt)); let loc = I.clone();
+      const Ra = qmul(Rcw, O, Zb, E).invert(), M = this.mao[sd], viva = !!M && this.agora - M.t < .6, wm = this.wM[sd] += ((viva ? 1 : 0) - this.wM[sd]) * (1 - Math.exp(-9 * dtb)); let loc = I.clone();
       if (viva) loc = Copia.limita(Ra.clone().multiply(M.q), 88); else if (wb > .5 && ve(.5, 'indic' + sd, 'mind' + sd)) { const vi = Q['indic' + sd].clone().sub(p), vm = Q['mind' + sd].clone().sub(p); loc = I.clone().slerp(Copia.limita(Ra.clone().multiply(Copia.eixos(vi.clone().add(vm), vi.cross(vm)).multiply(this.maoRef[sd].grossa)), 55), .6); }
-      L['mao' + sd].slerp(loc, 1 - Math.exp(-(viva ? 22 : 8) * dt));
+      L['mao' + sd].slerp(loc, 1 - Math.exp(-(viva ? 22 : 8) * dtb));
       // dedos: cada junta dobra o quanto a leitura mediu
-      const dq = this.dq[sd], kd = 1 - Math.exp(-24 * dt); for (const d of 'imrpt') for (const j of [1, 2, 3]) {
+      const dq = this.dq[sd], kd = 1 - Math.exp(-24 * dtb); for (const d of 'imrpt') for (const j of [1, 2, 3]) {
         const nm = d + j; if (viva) dq[nm] = (dq[nm] ?? 0) + (M.g[nm] - (dq[nm] ?? 0)) * kd; const medido = new THREE.Quaternion().setFromAxisAngle(d === 't' ? this.eixoT[j - 1] : QYeixo, (dq[nm] ?? 0) * G2R), q = b.maoS[nm].clone().slerp(medido, wm); L[nm + sd].copy(k > 0 ? q : espQ(q));
       }
-    }
-    b.aplica();
+    } }; bracos(dt); b.aplica();
+    // mao fora do corpo e fora da roupa, no mesmo quadro: com a pose pronta, confere as maos; se alguma entrou, empurra o alvo dela para fora e refaz so os bracos
+    if (this.col && !this.semDesvio) { let mexeu = false; for (const [sd] of LADOS) { const fo = this.fora[sd]; const g = b.G['mao' + sd], pm = H['m1' + sd].clone().sub(H['mao' + sd]).multiplyScalar(.5).applyQuaternion(g.q).add(g.p), X = [pm.x, pm.y, pm.z]; let tocou = false; if (this.col.tira(X, 0, .06, this.quaisMao)) { fo.add(V3(X[0] - pm.x, X[1] - pm.y, X[2] - pm.z).applyQuaternion(Rci).multiplyScalar(.9 / 1.6)); tocou = true; }
+        // mao fora da roupa: o pano cede so ate certo ponto (perto da cintura e do peito ele e preso). Entao a mao tambem desvia: tres pontos da mao ficam do lado de fora do pano mais proximo
+        let fundo = 0, nx = 0, ny = 0, nz2 = 0; for (const P of this.panos) { if (!P.liga) continue; const B = P.A1 || P.X, Nn = P.Nn, f = P.fora || 1; for (const lp of this.maoPts[sd]) { const w = lp.clone().applyQuaternion(g.q).add(g.p); let md = .09, bj = -1; for (let j = 0; j < P.N; j++) { const dx = w.x - B[j * 3], dy = w.y - B[j * 3 + 1], dz = w.z - B[j * 3 + 2], d = dx * dx + dy * dy + dz * dz; if (d < md) { md = d; bj = j; } } if (bj < 0) continue; const u = bj * 3, er = ((w.x - B[u]) * Nn[u] + (w.y - B[u + 1]) * Nn[u + 1] + (w.z - B[u + 2]) * Nn[u + 2]) * f, e = er - .085; if (md - er * er > .0625 || (bj >= P.N - P.C && w.z < B[u + 2] - .05)) continue;   /* longe para o lado, ou abaixo da barra: nao e atravessar */ if (e < -fundo && e > -.4) { fundo = -e; nx = Nn[u] * f; ny = Nn[u + 1] * f; nz2 = Nn[u + 2] * f; } } }
+        if (fundo > 0) { fo.add(V3(nx, ny, nz2).multiplyScalar(Math.min(fundo, .12)).applyQuaternion(Rci).multiplyScalar(.9 / 1.6)); tocou = true; } if (!tocou) fo.multiplyScalar(Math.exp(-4 * dt)); else mexeu = true; if (fo.length() > .5) fo.setLength(.5); } if (mexeu) { bracos(0); b.aplica(); } } else for (const [sd] of LADOS) this.fora[sd].set(0, 0, 0);
   }
 }
 const QYeixo = new THREE.Vector3(0, 1, 0);
