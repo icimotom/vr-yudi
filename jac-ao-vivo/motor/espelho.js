@@ -22,7 +22,7 @@ class Copia {
   static eixos(x, cima) { x = nz(x.clone()); cima = nz(cima.clone().addScaledVector(x, -cima.dot(x))); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, cima.clone().cross(x), cima)); }
   static limita(q, graus) { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const a = 2 * Math.acos(preso01(q.w, -1, 1)), m = graus * G2R; if (a > m) q.slerp(new THREE.Quaternion(), 1 - m / a); return q; }
   constructor(b) {
-    this.b = b; this.espelho = true; this.F = {}; this.A = {}; this.Q = {}; this.V = {}; this.wP = 0; this.wB = { '.L': 0, '.R': 0 }; this.wM = { '.L': 0, '.R': 0 }; this.mao = {}; this.dq = { '.L': {}, '.R': {} }; this.rosto = null; this.cab = null; this.fix = {}; this.apoio = { '.L': true, '.R': true }; this.t = 0; this.tc = -9; this.tr = -9; this.nivel = new THREE.Quaternion(); this.prumo = null;
+    this.b = b; this.espelho = true; this.F = {}; this.A = {}; this.Q = {}; this.V = {}; this.wP = 0; this.wB = { '.L': 0, '.R': 0 }; this.wM = { '.L': 0, '.R': 0 }; this.mao = {}; this.dq = { '.L': {}, '.R': {} }; this.rosto = null; this.cab = null; this.fix = {}; this.apoio = { '.L': true, '.R': true }; this.t = 0; this.tc = -9; this.tr = -9; this.nivel = new THREE.Quaternion(); this.prumo = null; this.fora = { '.L': V3(0, 0, 0), '.R': V3(0, 0, 0) }; this.col = null; this.anda = true; this.andando = false; this.chaoA = null; this.tch = -9; this.emAnt = {}; this.vp = {}; this.area = [-2.6, 5, -7, 7];
     const H = b.H, X = V3(1, 0, 0), m = (a, c) => H[a].clone().add(H[c]).multiplyScalar(.5), ang = (a, c) => a.angleTo(c) / G2R;
     this.U = V3(H.quadril.x, H.quadril.y, 0);
     // a Jac parada, para comparar: direcao da coluna, inclinacao do nariz, pe, mao
@@ -38,6 +38,8 @@ class Copia {
     this.eixoT = [1, 2, 3].map(j => { const g = b.maoG['t' + j]; return nz(V3(g.x, g.y, g.z).multiplyScalar(g.w < 0 ? -1 : 1)); });
     this.parada();
   }
+  /* o corpo como obstaculo para a mao: tronco, coxas, cabeca (a cabeca com menos folga, para a mao chegar perto do rosto) */
+  corpo(col) { this.col = col; this.quaisMao = col.l.map(c => /peito|cintura|barriga|quadril|coxa|pescoco/.test(c.o) ? 0 : c.o === 'cabeca' ? -.08 : false); }
   /* pontos de espera: a propria Jac, de pe, bracos soltos */
   parada() {
     const H = this.b.H, A = this.A, de = { ombro: 'braco', quadril: 'coxa', joelho: 'canela', tornoz: 'pe' }, c = H.cabeca.clone().add(V3(0, 0, .45));
@@ -57,6 +59,10 @@ class Copia {
       // prumo: a camera quase nunca esta reta. Quem esta de pe tem o quadril, na media, em cima dos pes; essa linha vira o "para cima"
       const sobe = J0(c[23]).add(J0(c[24])).sub(J0(c[27])).sub(J0(c[28])); if (Math.min(...[23, 24, 27, 28].map(i => c[i].visibility ?? 1)) > .6 && sobe.z > 0) { nz(sobe); this.prumo = this.prumo ? this.prumo.lerp(sobe, 1 - Math.exp(-preso01(t - this.tc, 0, .2) / 4)) : sobe; this.nivel = Copia.limita(new THREE.Quaternion().setFromUnitVectors(nz(this.prumo.clone()), V3(0, 0, 1)), 35); }
       if (this.tc < 0 || t - this.tc > 1) this.F = {};                                       // voltou depois de sumir: nao arrasta o passado
+      // onde a pessoa esta no chao: o tamanho dela na imagem diz a distancia da camera; a posicao do quadril na imagem diz o lado.
+      // O tamanho e medido comparando os mesmos ossos no espaco (metros) e na imagem, entao agachar ou virar de lado nao engana a conta
+      if (r.corpoImg) { const im = r.corpoImg, asp = r.aspecto || .75, seg = [[11, 23], [12, 24], [23, 25], [24, 26], [25, 27], [26, 28], [11, 12], [23, 24]].filter(([a, d]) => Math.min(c[a].visibility ?? 1, c[d].visibility ?? 1) > .5); let m = 0, u = 0; for (const [a, d] of seg) { m += Math.hypot(c[a].x - c[d].x, c[a].y - c[d].y); u += Math.hypot((im[a].x - im[d].x) * asp, im[a].y - im[d].y); }
+        if (seg.length >= 4 && u > .05) { const mpu = m / u, tg = asp < 1 ? .70 : .435; if (this.tch < 0 || t - this.tch > 1) this.Fc = null; const F = this.Fc || (this.Fc = [new Euro(1, 1.5), new Euro(.35, .6)]); this.chaoA = V3(F[0].passa(V3(s * ((im[23].x + im[24].x) / 2 - .5) * asp * mpu, 0, 0), t).x, F[1].passa(V3(0, mpu / (2 * tg), 0), t).y, 0); this.tch = t; } }
       for (const n in MP_CORPO) { const v = MP_CORPO[n]; if (v.length) v.forEach((ix, i) => poe(n + lado(i), c[ix])); else poe(n, c[v]); } this.tc = t;
     }
     // cada mao lida vai para o lado do pulso mais proximo dela na imagem (o nome "esquerda/direita" do leitor nao e confiavel)
@@ -92,12 +98,16 @@ class Copia {
     const Lj = b.lp[0] + b.lp[1], tz = H['pe.L'].z + .045, pes = LADOS.map(([sd, k]) => {
       const q = Q['quadril' + sd], jo = Q['joelho' + sd], to = Q['tornoz' + sd], ep = (jo.distanceTo(q) + to.distanceTo(jo)) || 1, rel0 = H['pe' + sd].clone().sub(H['coxa' + sd]); rel0.z *= .992;
       const rel = rel0.lerp(to.clone().sub(q).multiplyScalar(Lj / ep), this.wP), dn = nz(rel.clone()), jd = jo.clone().sub(q).multiplyScalar(Lj / ep); jd.addScaledVector(dn, -jd.dot(dn));
-      return { sd, k, rel, off: H['coxa' + sd].clone().sub(H.quadril).applyQuaternion(Rp), polo: nz(V3(.12 * k, -1, .05).applyQuaternion(Rp).multiplyScalar(.25).addScaledVector(jd, 3 * this.wP)) };
+      return { sd, k, rel, ep, off: H['coxa' + sd].clone().sub(H.quadril).applyQuaternion(Rp), polo: nz(V3(.12 * k, -1, .05).applyQuaternion(Rp).multiplyScalar(.25).addScaledVector(jd, 3 * this.wP)) };
     });
-    const zs = pes.map(p => p.off.z + p.rel.z), zmin = Math.min(...zs), d2 = p => V3(p.off.x + p.rel.x, p.off.y + p.rel.y, 0), soma = V3(0, 0, 0); let n = 0;
-    pes.forEach((p, i) => { this.apoio[p.sd] = this.wP < .5 || zs[i] - zmin < (this.apoio[p.sd] ? .26 : .10); if (this.apoio[p.sd] && this.fix[p.sd]) { soma.add(this.fix[p.sd]).sub(d2(p)); n++; } });
+    const zs = pes.map(p => p.off.z + p.rel.z), zmin = Math.min(...zs), d2 = p => V3(p.off.x + p.rel.x, p.off.y + p.rel.y, 0), soma = V3(0, 0, 0), esc = 2 * Lj / (pes[0].ep + pes[1].ep); let n = 0;
+    // andar: com o corpo inteiro a vista, o lugar da pessoa no chao leva a Jac pela cena. O centro da area e onde ela estava ao comecar; a area tem borda (this.area)
+    const anda = this.anda && !!this.chaoA && this.agora - this.tch < .5 && this.wP > .5;
+    if (anda) { const base = V3(H.quadril.x, H.quadril.y, 0); if (!this.andando) { this.chao0 = this.chaoA.clone().sub(this.U.clone().sub(base).multiplyScalar(1 / esc)); this.chao = this.chaoA.clone(); } this.chao.lerp(this.chaoA, k1); const al = this.chao.clone().sub(this.chao0).multiplyScalar(esc).add(base); this.U.set(preso01(al.x, this.area[0], this.area[1]), preso01(al.y, base.y + this.area[2], base.y + this.area[3]), 0); } this.andando = anda;
+    // pe apoiado: baixo e, andando, tambem quase parado no chao (o pe que vai para a frente passa baixo, mas rapido)
+    pes.forEach((p, i) => { let ok = this.wP < .5 || zs[i] - zmin < (this.apoio[p.sd] ? .26 : .10); const em = this.U.clone().add(d2(p)); if (anda) { const a = this.emAnt[p.sd], v = this.vp[p.sd] = a && dt > 0 ? (this.vp[p.sd] || 0) * .6 + .4 * em.distanceTo(a) / dt : 0; ok = ok && v < (this.apoio[p.sd] ? 2.6 : 1.4); } this.emAnt[p.sd] = em; this.apoio[p.sd] = ok; if (ok && this.fix[p.sd] && !anda) { soma.add(this.fix[p.sd]).sub(d2(p)); n++; } });
     if (n) this.U.copy(soma.multiplyScalar(1 / n));
-    const longe = V3(this.U.x - H.quadril.x, this.U.y - H.quadril.y, 0), volta = longe.length() > 1.6 ? longe.multiplyScalar(1 - Math.exp(-.8 * dt)) : null; if (volta) this.U.sub(volta);   // andou para fora da cena: volta devagar
+    const longe = V3(this.U.x - H.quadril.x, this.U.y - H.quadril.y, 0), volta = !anda && longe.length() > 1.6 ? longe.multiplyScalar(1 - Math.exp(-.8 * dt)) : null; if (volta) this.U.sub(volta);   // andou para fora da cena: volta devagar
     b.raiz.set(this.U.x, this.U.y, tz - zmin);
     for (const p of pes) {
       const sd = p.sd, em = this.U.clone().add(d2(p)); if (!this.apoio[sd]) this.fix[sd] = null; else if (!this.fix[sd]) this.fix[sd] = em.clone(); else { if (volta) this.fix[sd].sub(volta); this.fix[sd].lerp(em, 1 - Math.exp(-2.5 * dt)); }
@@ -117,7 +127,9 @@ class Copia {
     for (const [sd, k] of LADOS) {
       const o = Q['ombro' + sd], c = Q['cotovelo' + sd], p = Q['pulso' + sd], ea = (c.distanceTo(o) + p.distanceTo(c)) || 1, wb = this.wB[sd] += ((viu ? ve(.35, 'cotovelo' + sd, 'pulso' + sd) : 0) - this.wB[sd]) * lento;
       const a = p.clone().sub(o).applyQuaternion(Rci).multiplyScalar(1 / ea), e = c.clone().sub(o).applyQuaternion(Rci).multiplyScalar(2 / ea), mix = (m, d) => m.map((x, i) => d[i] + (x - d[i]) * wb);
-      const [O, Zb, E] = b.braco(k, mix([a.x * k, -a.y, a.z], [.22, .06, -.90]), mix([e.x * k, -e.y, e.z], [.7, -.6, -.3]), [0, 0, 0]); L['ombro' + sd].copy(O); L['braco' + sd].copy(Zb); L['antebraco' + sd].copy(E);
+      // mao fora do corpo: a leitura erra na profundidade e a mao acaba dentro da barriga ou da coxa. Se no quadro passado ela entrou, o alvo e empurrado para fora
+      const fo = this.fora[sd]; if (this.col && !this.semDesvio) { const g = b.G['mao' + sd], pm = H['m1' + sd].clone().sub(H['mao' + sd]).multiplyScalar(.5).applyQuaternion(g.q).add(g.p), X = [pm.x, pm.y, pm.z]; if (this.col.tira(X, 0, .06, this.quaisMao)) fo.add(V3(X[0] - pm.x, X[1] - pm.y, X[2] - pm.z).applyQuaternion(Rci).multiplyScalar(.9 / 1.6)); else fo.multiplyScalar(Math.exp(-4 * dt)); if (fo.length() > .5) fo.setLength(.5); } else fo.set(0, 0, 0);
+      const [O, Zb, E] = b.braco(k, mix([a.x * k, -a.y, a.z], [.22, .06, -.90]).map((x, i) => x + [fo.x * k, -fo.y, fo.z][i]), mix([e.x * k, -e.y, e.z], [.7, -.6, -.3]), [0, 0, 0]); L['ombro' + sd].copy(O); L['braco' + sd].copy(Zb); L['antebraco' + sd].copy(E);
       // mao: pelo leitor de maos quando ha; senao, mais grosseiro, pelos tres pontos de mao que o leitor de corpo da
       const Ra = qmul(Rcw, O, Zb, E).invert(), M = this.mao[sd], viva = !!M && this.agora - M.t < .6, wm = this.wM[sd] += ((viva ? 1 : 0) - this.wM[sd]) * (1 - Math.exp(-9 * dt)); let loc = I.clone();
       if (viva) loc = Copia.limita(Ra.clone().multiply(M.q), 88); else if (wb > .5 && ve(.5, 'indic' + sd, 'mind' + sd)) { const vi = Q['indic' + sd].clone().sub(p), vm = Q['mind' + sd].clone().sub(p); loc = I.clone().slerp(Copia.limita(Ra.clone().multiply(Copia.eixos(vi.clone().add(vm), vi.cross(vm)).multiply(this.maoRef[sd].grossa)), 55), .6); }
@@ -162,7 +174,7 @@ class Leitor {
   le() {
     const v = this.v; if (!this.pronto || !this.fonte || v.readyState < 2 || !v.videoWidth || v.currentTime === this.tv) return null; this.tv = v.currentTime; const t0 = performance.now(), r = {}; this.i++;
     try {
-      const p = this.pose.detectForVideo(v, t0); if (p.worldLandmarks && p.worldLandmarks[0]) { r.corpo = p.worldLandmarks[0]; r.corpoImg = p.landmarks[0]; }
+      const p = this.pose.detectForVideo(v, t0); if (p.worldLandmarks && p.worldLandmarks[0]) { r.corpo = p.worldLandmarks[0]; r.corpoImg = p.landmarks[0]; r.aspecto = v.videoWidth / v.videoHeight; }
       const reveza = this.ms > 26 && this.usa.maos && this.usa.rosto;                       // aparelho apertado: maos num quadro, rosto no outro
       if (this.usa.maos && (!reveza || this.i % 2 === 0)) { const h = this.maos.detectForVideo(v, t0); r.maos = (h.worldLandmarks || []).map((m, i) => ({ mundo: m, img: h.landmarks[i] })); }
       if (this.usa.rosto && (!reveza || this.i % 2 === 1)) { const f = this.rosto.detectForVideo(v, t0); if (f.faceBlendshapes && f.faceBlendshapes[0]) { const bs = {}; for (const c of f.faceBlendshapes[0].categories) bs[c.categoryName] = c.score; const m = f.facialTransformationMatrixes && f.facialTransformationMatrixes[0]; r.rosto = { bs, m: m && m.data }; } }

@@ -38,3 +38,16 @@ window.TESTA_LEITOR = async function (quadros, nivela = true) {
   });
   return `lidos ${lidos} de ${quadros.length}; ` + nomes.map(nm => { const v = E[nm].sort((a, c) => a - c); return `${nm}: media ${(v.reduce((a, c) => a + c, 0) / v.length).toFixed(1)} cm, 9 em cada 10 abaixo de ${v[Math.floor(v.length * .9)].toFixed(1)} cm`; }).join('; ');
 };
+
+/* TESTE DE ANDAR: a Jac (numa pose da danca) e posta diante de uma camera de mentira, que a projeta em perspectiva; a "pessoa" anda por um caminho e a Copia tem de levar a Jac pelo mesmo caminho */
+window.TESTA_ANDAR = function () {
+  const J = window.JAC, b = J.b, cp = new Copia(b), tg = .70, asp = .75, dist = 11, out = []; cp.espelho = false; cp.area = [-99, 99, -99, 99]; J.troca('danca'); J.danca.toca = null; let pior = 0, soma = 0, n = 0, t = 0; const U0 = cp.U.clone();
+  for (let q = 0; q < 300; q++) {
+    t += 1 / 30; J.danca.t = 2.3 + .2 * Math.sin(t); J.danca.passo(0, { f: 0, l: 0, t: 0 }); const r = PONTOS_DA_JAC(b, cp), cam = b.G.quadril.p.clone(), anda = new THREE.Vector3(2.2 * Math.sin(t * .9), 1.8 * (1 - Math.cos(t * .6)), 0);   // lado, fundo
+    // camera de mentira na frente dela, a "dist" de distancia, olhando para +y; a pessoa esta deslocada de "anda"
+    const P = i => { const c = r.corpo[i], w = new THREE.Vector3(c.x, c.z, -c.y).add(anda), z = w.y - (cam.y - dist), x = w.x - cam.x, y = -(w.z - cam.z); return { x: .5 + x / z / (2 * tg * asp), y: .5 + y / z / (2 * tg) }; };
+    r.corpoImg = r.corpo.map((c, i) => P(i)); r.aspecto = asp; r.maos = []; cp.recebe(r, t); cp.agora = t; cp.passo(1 / 30);
+    if (q > 40) { const e = Math.hypot(cp.U.x - U0.x - (anda.x - a0.x), cp.U.y - U0.y - (anda.y - a0.y)); pior = Math.max(pior, e); soma += e; n++; } else var a0 = anda.clone().sub(cp.U.clone().sub(U0));
+  }
+  return `andou ate ${(2.2 * 27).toFixed(0)} cm para os lados e ${(3.6 * 27).toFixed(0)} cm para o fundo; erro do lugar: media ${(soma / n * 27).toFixed(1)} cm, pior ${(pior * 27).toFixed(1)} cm`;
+};
