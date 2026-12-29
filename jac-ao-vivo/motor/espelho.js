@@ -39,7 +39,7 @@ class Copia {
     this.parada();
   }
   /* o corpo como obstaculo para a mao: tronco, coxas, cabeca (a cabeca com menos folga, para a mao chegar perto do rosto) */
-  corpo(col) { this.col = col; this.quaisMao = col.l.map(c => /peito|cintura|barriga|quadril|coxa|pescoco/.test(c.o) ? 0 : c.o === 'cabeca' ? -.08 : false); }
+  corpo(col) { this.col = col; this.quaisMao = col.l.map(c => c.o === 'peito' ? .06 : /cintura|barriga|quadril|coxa|pescoco/.test(c.o) ? 0 : c.o === 'cabeca' ? -.08 : false); }
   /* pontos de espera: a propria Jac, de pe, bracos soltos */
   parada() {
     const H = this.b.H, A = this.A, de = { ombro: 'braco', quadril: 'coxa', joelho: 'canela', tornoz: 'pe' }, c = H.cabeca.clone().add(V3(0, 0, .45));
