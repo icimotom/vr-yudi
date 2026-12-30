@@ -46,12 +46,14 @@ input[type=range]::-moz-range-track{height:8px;border-radius:9px;background:#2c1
 <canvas id="tela" aria-label="Jac andando de bicicleta na orla. Arraste para girar a câmera e use dois dedos para aproximar."></canvas>
 <div id="carga" role="status"><b>Jac ao vivo</b><i></i><span id="aviso">Vestindo a Jac…</span></div>
 <div id="visor" hidden><video id="olho" playsinline muted></video><span id="leitura" role="status">Ligando…</span></div>
-<small id="versao">versão 11</small>
+<small id="versao">versão 12</small>
 <div id="doca" hidden>
   <div id="folha">
     <h2>Movimento</h2>
     <label class="campo">Pedalada <input type="range" id="rpm" min="0" max="95" value="44"></label>
     <label class="campo">Batida da dança <input type="range" id="bpm" min="70" max="150" value="112"></label>
+    <label class="campo">Fluidez da dança <input type="range" id="fluidez" min="0" max="100" value="50"></label>
+    <label class="campo">Ginga do quadril <input type="range" id="ginga" min="0" max="100" value="50"></label>
     <div class="campo op"><span>Expressão</span><div class="pilulas" id="expr"></div></div>
     <h2>Vento</h2>
     <label class="campo">Rajadas <input type="range" id="rajada" min="0" max="100" value="55"></label>
@@ -75,16 +77,17 @@ input[type=range]::-moz-range-track{height:8px;border-radius:9px;background:#2c1
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="jac-dados.js?v=8"></script>
 <script src="jac-imagens.js"></script>
-<script src="motor/vento.js?v=11"></script>
-<script src="motor/fios.js?v=11"></script>
-<script src="motor/pano.js?v=11"></script>
-<script src="motor/boneco.js?v=11"></script>
-<script src="motor/danca.js?v=11"></script>
-<script src="motor/espelho.js?v=11"></script>
-<script src="motor/estudio.js?v=11"></script>
-<script src="motor/tinta.js?v=11"></script>
-<script src="cena.js?v=11"></script>
-<script src="jac.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="motor/vento.js?v=12"></script>
+<script src="motor/fios.js?v=12"></script>
+<script src="motor/pano.js?v=12"></script>
+<script src="motor/boneco.js?v=12"></script>
+<script src="motor/danca.js?v=12"></script>
+<script src="motor/espelho.js?v=12"></script>
+<script src="motor/estudio.js?v=12"></script>
+<script src="motor/limpo.js?v=12"></script>
+<script src="motor/tinta.js?v=12"></script>
+<script src="cena.js?v=12"></script>
+<script src="jac.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
