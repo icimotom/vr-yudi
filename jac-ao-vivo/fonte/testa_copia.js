@@ -10,7 +10,7 @@ window.PONTOS_DA_JAC = function (b, copia) {
   return { corpo: P, corpoImg: img, maos };
 };
 window.TESTA_COPIA = function (esp) {
-  const J = window.JAC, b = J.b, cp = new Copia(b), nomes = ['mao', 'antebraco', 'canela', 'pe', 'dedos', 'i3', 'p3', 't3'], erro = {}, pior = {}; cp.espelho = !!esp; let n = 0; J.troca('danca'); J.danca.toca = null;
+  const J = window.JAC, b = J.b, cp = new Copia(b), nomes = ['mao', 'antebraco', 'canela', 'pe', 'dedos', 'i3', 'p3', 't3'], erro = {}, pior = {}; cp.espelho = !!esp; cp.jac.N = cp.A.nariz.z - b.H['braco.L'].z; cp.semJunta = true; let n = 0; J.troca('danca'); J.danca.toca = null;
   const dist = (a, c) => a.distanceTo(c);
   for (let q = 0; q < 640; q++) {
     J.danca.passo(1 / 20, { f: 0, l: 0, t: 0 }); const ori = {}, raiz = b.raiz.clone(); for (const nm of b.ordem) ori[nm] = { p: b.G[nm].p.clone(), q: b.G[nm].q.clone() };
