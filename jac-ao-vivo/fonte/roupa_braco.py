@@ -1,0 +1,27 @@
+"""Roupa de verdade: (1) quanto o braco sai do lugar onde a pessoa pos; (2) quanto do braco visivel fica coberto pelo pano (raio de fora para dentro contra os triangulos)."""
+import sys; from playwright.sync_api import sync_playwright
+JS = r"""
+(async()=>{ const J=JAC, out={}, cp=J.copia, H=J.b.H, V=(x,y,z)=>new THREE.Vector3(x,y,z); cp.corpo(J.col,[J.panos.saia,J.panos.blusa]); VENTO.forca=0; const col=J.col;
+ const ix=col.l.map((c,i)=>/antebraco|^mao|^m1|^m2|^braco/.test(c.o)?i:-1).filter(i=>i>=0);
+ // pontos na metade de fora de cada capsula: se um triangulo de pano passa por cima deles, o braco esta coberto
+ const coberto=()=>{ let n=0,f=0,pior=0; const D=col.cur; const quem={}; for(const c of ix){ const k=c*14, cc=col.l[c], a=V(D[k],D[k+1],D[k+2]), e=V(D[k+3],D[k+4],D[k+5]).sub(a); for(const t of (/^braco/.test(cc.o)?[.6,.8,.95]:[.1,.35,.6,.85])){ const p=a.clone().addScaledVector(e,t), r=cc.r[0]+(cc.r[1]-cc.r[0])*t;
+    for(const nm of ['saia','blusa']){ const P=J.panos[nm]; let md=.36,b=-1; for(let j=0;j<P.N;j++){ const d=(p.x-P.X[j*3])**2+(p.y-P.X[j*3+1])**2+(p.z-P.X[j*3+2])**2; if(d<md){md=d;b=j;} } if(b<0)continue; const d=V(P.D1[b*3],P.D1[b*3+1],P.D1[b*3+2]), lat=d.clone().cross(e).normalize(); 
+      for(const s of [-.5,0,.5]){ const o=p.clone().addScaledVector(lat,s*r).addScaledVector(d,r*Math.sqrt(1-s*s)); n++; let hit=0; const Q=P.Q,X=P.X; for(let q=0;q<Q.length&&!hit;q+=4) for(const T of [[0,1,2],[0,2,3]]){ const A=Q[q+T[0]]*3,B=Q[q+T[1]]*3,C=Q[q+T[2]]*3; const e1x=X[B]-X[A],e1y=X[B+1]-X[A+1],e1z=X[B+2]-X[A+2],e2x=X[C]-X[A],e2y=X[C+1]-X[A+1],e2z=X[C+2]-X[A+2]; const px=d.y*e2z-d.z*e2y,py=d.z*e2x-d.x*e2z,pz=d.x*e2y-d.y*e2x,det=e1x*px+e1y*py+e1z*pz; if(Math.abs(det)<1e-9)continue; const tx=o.x-X[A],ty=o.y-X[A+1],tz=o.z-X[A+2],u=(tx*px+ty*py+tz*pz)/det; if(u<0||u>1)continue; const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,v=(d.x*qx+d.y*qy+d.z*qz)/det; if(v<0||u+v>1)continue; const l=(e2x*qx+e2y*qy+e2z*qz)/det; if(l>.004&&l<.45){hit=l;break;} } if(hit){f++;pior=Math.max(pior,hit); const ch=cc.o+' '+nm; quem[ch]=(quem[ch]||0)+1;} } } } } return [n,f,pior,quem]; };
+ const pose=(f)=>t=>{ const A=cp.A; for(const [sd,k] of [['.L',1],['.R',-1]]){ const o=H['braco'+sd], [p,c]=f(o,k,t); A['pulso'+sd]=p; A['cotovelo'+sd]=c; A['indic'+sd]=p.clone().add(V(.02*k,-.06,-.2)); A['mind'+sd]=p.clone().add(V(.02*k,.06,-.2)); for(const n of ['pulso','cotovelo','indic','mind']) cp.V[n+sd]=1; } cp.tc=cp.agora; };
+ const cenas=window.CENAS={ 'bracos soltos':pose((o,k,t)=>[V(o.x+.22*k,.50,-2.90+.04*Math.sin(t*3)),V(o.x+.16*k,.60,-2.15)]),
+   'bracos colados':pose((o,k,t)=>[V(o.x+.02*k,.50,-2.92),V(o.x+.03*k,.58,-2.15)]),
+   'cruzados no peito':pose((o,k,t)=>{const s=.5-.5*Math.cos(t*2*Math.PI/2); return [V(o.x+.2*k,.5,-2.9).lerp(V(-.30*k,.02,-1.72),s),V(o.x+.2*k,.5,-2.1).lerp(V(.42*k,.20,-2.0),s)];}),
+   'maos na cintura':pose((o,k,t)=>[V(.50*k,.42,-2.25),V(.95*k,.75,-1.95)]),
+   'mao varrendo a saia':pose((o,k,t)=>{const s=.5-.5*Math.cos(t*2*Math.PI/1.6),u=.5-.5*Math.cos(t*2*Math.PI/2.3),lado=V(o.x+.24*k,.52,-2.92);const p=k>0?lado.clone().lerp(V(.05,.0,-2.45-.5*u),s):lado;return [p,o.clone().lerp(p,.5).add(V(.28*k,.25,0))];}),
+   'maos nas coxas':pose((o,k,t)=>[V(.30*k,.12,-2.85),V(.72*k,.45,-2.15)]) };
+ const mao=()=>['.L','.R'].map(sd=>J.b.G['mao'+sd].p.clone()), cot=()=>['.L','.R'].map(sd=>J.b.G['antebraco'+sd].p.clone());
+ for(const nome in cenas){ const ref=[]; for(const sem of [true,false]){ J.semMaoNoPano=false; cp.semDesvio=sem; J.troca('camera'); cp.parada(); cp.tc=0; cp.agora=0; cp.anda=false; for(const sd of ['.L','.R']){cp.fora[sd].set(0,0,0);cp.foraC[sd].set(0,0,0);} let N=0,F=0,pior=0,ms=0,es=[],dm=0,dc=0,q=0; const quem={}, nq=200; for(let i=0;i<60+nq;i++){ cenas[nome](i/60); PASSO(1/60,1); if(i<60)continue; if(sem){ ref.push([mao(),cot()]); continue; } ms+=J.ms; const R=ref[i-60], m=mao(), c=cot(); for(const s of [0,1]){ dm=Math.max(dm,m[s].distanceTo(R[0][s])); dc=Math.max(dc,c[s].distanceTo(R[1][s])); } if(i%2){ const [n,f,p,w]=coberto(); N+=n;F+=f;pior=Math.max(pior,p); if(f)q++; for(const z in w)quem[z]=(quem[z]||0)+w[z]; for(const nm of ['saia','blusa']){ const P=J.panos[nm]; for(let c=0;c<P.I.length;c++){ if(P.K[c]!==1)continue; const x=P.I[c]*3,y=P.J[c]*3; es.push(Math.hypot(P.X[x]-P.X[y],P.X[x+1]-P.X[y+1],P.X[x+2]-P.X[y+2])/P.L[c]); } } } }
+   if(!sem){ es.sort((a,b)=>a-b); out[nome]=`braco coberto pelo pano ${(100*F/N).toFixed(1)}% (pano ate ${(pior*27).toFixed(1)} cm acima) | mao sai do lugar ${(dm*27).toFixed(1)} cm, cotovelo ${(dc*27).toFixed(1)} | estica p99 ${es[Math.floor(es.length*.99)].toFixed(2)} max ${es[es.length-1].toFixed(2)} | ${(ms/nq).toFixed(1)} ms ${JSON.stringify(quem)}`; } } }
+ return out; })()
+"""
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist","--allow-file-access-from-files"]); pg = b.new_page(viewport={"width":390,"height":700}); pg.on("pageerror", lambda e: print("ERRO", str(e)[:400]))
+    pg.route("**/three.min.js", lambda r: r.fulfill(path="/home/claude/jac/vivo/node_modules/three/build/three.min.js", content_type="application/javascript")); pg.route("**/fonts.googleapis.com/**", lambda r: r.abort()); pg.add_init_script("window.SEM_LACO=1")
+    pg.goto("file:///home/claude/jac/vivo/index.html"); pg.wait_for_selector("#doca:not([hidden])")
+    for k, v in pg.evaluate(JS).items(): print(k, "::", v)
+    b.close()

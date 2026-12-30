@@ -178,7 +178,8 @@ def molde(b, y0, y1, nl):
     """molde radial: raio do corpo em cada altura e em cada angulo, medido na pele"""
     y = -B[:,2]*100; ax_ = sum(W[:,i] for i, n in enumerate(OS) if n[:-2] in ("braco","antebraco","mao") or n[0] in "imrpt" and n[1:2] in "123"); T_, CY = [], []; NA = 36
     for l in range(nl):
-        yl = y0+(y1-y0)*l/(nl-1); q = B[(np.abs(y-yl) < 3.4)&(ax_ < .30)]; cy = (q[:,1].max()+q[:,1].min())/2; a = np.arctan2(q[:,0],-(q[:,1]-cy)); rr = np.hypot(q[:,0],q[:,1]-cy); o = []
+        yl = y0+(y1-y0)*l/(nl-1); q = B[(np.abs(y-yl) < 3.4)&(ax_ < .30)&(np.abs(B[:,0]) < .75)]   # |x| < .75: a mao, na pose aberta, fica na altura do quadril e nao pode entrar no molde
+        cy = (q[:,1].max()+q[:,1].min())/2; a = np.arctan2(q[:,0],-(q[:,1]-cy)); rr = np.hypot(q[:,0],q[:,1]-cy); o = []
         for k in range(NA): d = np.abs((a-2*np.pi*k/NA+np.pi)%(2*np.pi)-np.pi); m = d < .20; o.append(float(np.percentile(rr[m],85)) if m.sum() > 1 else float(rr[np.argmin(d)]))
         o = np.array(o); o = .25*np.roll(o,1)+.5*o+.25*np.roll(o,-1); T_.append(np.round(o,4).tolist()); CY.append(round(float(cy),4))
     COL.append({"t":"m","o":b,"z":[-y0/100,-y1/100],"cy":CY,"r":T_})
@@ -192,7 +193,7 @@ def anel(y, folga, n=64):
     o = np.array(o); o = np.convolve(np.r_[o[-3:],o,o[:3]],np.ones(7)/7,"valid")+folga; return {"y":-y/100,"cy":round(float(c[1]),4),"r":np.round(o,4).tolist()}
 IDX["aneis"] = {"cintura":anel(212,.022),"quadril":anel(255,.03),"peito":anel(146,.02),"busto":anel(158,.02),"coxa_alta":anel(280,.03)}
 # pontos da pele para a roupa encostar (ideia do openClothSim): do peito ao joelho, um a cada ~2 cm, com os pesos dos ossos
-yy_ = -B[:,2]*100; arm_ = sum(W[:,i] for i, n in enumerate(OS) if n[:-2] in ("braco","antebraco","mao") or n[0] in "imrpt" and n[1:2] in "123"); cand = np.where((yy_ > 126)&(yy_ < 455)&(arm_ < .35))[0]; cel = {}
+yy_ = -B[:,2]*100; arm_ = sum(W[:,i] for i, n in enumerate(OS) if n[:-2] in ("braco","antebraco","mao") or n[0] in "imrpt" and n[1:2] in "123"); cand = np.where((yy_ > 126)&(yy_ < 455)&(arm_ < .35)&(np.abs(B[:,0]) < .75))[0]; cel = {}
 for i in cand: cel.setdefault(tuple(np.floor(B[i]/.07).astype(int)), i)
 pp = np.array(sorted(cel.values())); w4 = np.argsort(-W[pp],1)[:,:4]; ww = np.take_along_axis(W[pp],w4,1); ww /= ww.sum(1,keepdims=True)
 IDX["pele_pontos"] = {"n":len(pp),"pos":bloco(B[pp].ravel().astype("f4")),"nor":bloco(NB[pp].ravel().astype("f4")),"osso":bloco(w4.ravel().astype("u1")),"peso":bloco(ww.ravel().astype("f4"))}; print("pontos de pele", len(pp))

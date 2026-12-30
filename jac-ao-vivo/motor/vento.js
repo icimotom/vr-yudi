@@ -13,7 +13,7 @@ float ventoOnda(vec3 p){ float f=2.4*uTempo-.34*dot(p.xy,uVento.xy), l=p.x*uVent
 
 /* COLISORES: elipsoides e capsulas presos nos ossos. Fios e panos perguntam se um ponto entrou no corpo e saem pela superficie. */
 class Colisores {
-  constructor(lista, repouso) { this.l = lista.map(c => { const h = repouso[c.o]; return c.t === 'm' ? { t: 2, o: c.o, h: h, z0: c.z[0], z1: c.z[1], cy: c.cy, nl: c.cy.length, na: c.r[0].length, r: Float64Array.from(c.r.flat()) } : c.t === 'e' ? { t: 0, o: c.o, c: new THREE.Vector3(...c.c).sub(h), r: c.r } : { t: 1, o: c.o, a: new THREE.Vector3(...c.a).sub(h), b: new THREE.Vector3(...c.b).sub(h), r: c.r }; }); this.n = this.l.length; this.d = new Float64Array(this.n * 14); this.ant = new Float64Array(this.n * 14); this.cur = new Float64Array(this.n * 14); this.novo = true; }
+  constructor(lista, repouso) { this.l = lista.map(c => { const h = repouso[c.o]; return c.t === 'm' ? { t: 2, o: c.o, h: h, z0: c.z[0], z1: c.z[1], cy: c.cy, nl: c.cy.length, na: c.r[0].length, r: Float64Array.from(c.r.flat()) } : c.t === 'e' ? { t: 0, o: c.o, c: new THREE.Vector3(...c.c).sub(h), r: c.r } : { t: 1, o: c.o, a: new THREE.Vector3(...c.a).sub(h), b: new THREE.Vector3(...c.b).sub(h), r: c.r, ini: c.o.startsWith('braco') ? .5 : 0 }; }); this.n = this.l.length; this.d = new Float64Array(this.n * 14); this.ant = new Float64Array(this.n * 14); this.cur = new Float64Array(this.n * 14); this.novo = true; }
   /* le a pose do corpo uma vez por quadro; dentro do quadro a posicao e interpolada */
   pose(G) {
     this.ant.set(this.cur); const v = new THREE.Vector3(), e = new THREE.Matrix4();
@@ -70,6 +70,8 @@ class Pele {
   }
   /* pesos dos ossos para um ponto de roupa em repouso: media da pele em volta, para a roupa nao rasgar entre duas pernas */
   pesos(x, y, z, B, Wt, o, sig = .035) { const { p, n } = this, s = new Float64Array(this.ordem.length); let t = 0; for (let i = 0; i < n; i++) { const dx = x - p[i * 3], dy = y - p[i * 3 + 1], dz = z - p[i * 3 + 2], d = dx * dx + dy * dy + dz * dz; if (d > 9 * sig) continue; const g = Math.exp(-d / sig); for (let j = 0; j < 4; j++) s[this.o[i * 4 + j]] += g * this.w[i * 4 + j]; t += g; } if (t < 1e-12) { let b = 0, md = 1e9; for (let i = 0; i < n; i++) { const d = (x - p[i * 3]) ** 2 + (y - p[i * 3 + 1]) ** 2 + (z - p[i * 3 + 2]) ** 2; if (d < md) { md = d; b = i; } } for (let j = 0; j < 4; j++) s[this.o[b * 4 + j]] += this.w[b * 4 + j]; } const ord = [...s.keys()].sort((a, b) => s[b] - s[a]).slice(0, 4), q = ord.reduce((a, b) => a + s[b], 0); ord.forEach((b, j) => { B[o + j] = b; Wt[o + j] = s[b] / q; }); }
+  /* so o giro dos ossos, sem o deslocamento: leva uma direcao */
+  giraDir(B, Wt, o, x, y, z, S, k) { let a = 0, b = 0, c = 0; for (let j = 0; j < 4; j++) { const f = Wt[o + j]; if (f < .003) continue; const m = this.M[B[o + j]]; a += f * (m[0] * x + m[1] * y + m[2] * z); b += f * (m[3] * x + m[4] * y + m[5] * z); c += f * (m[6] * x + m[7] * y + m[8] * z); } const l = Math.hypot(a, b, c) || 1; S[k] = a / l; S[k + 1] = b / l; S[k + 2] = c / l; }
   leva(B, Wt, o, x, y, z, S, k) { let a = 0, b = 0, c = 0; for (let j = 0; j < 4; j++) { const f = Wt[o + j]; if (f < .003) continue; const m = this.M[B[o + j]]; a += f * (m[0] * x + m[1] * y + m[2] * z + m[9]); b += f * (m[3] * x + m[4] * y + m[5] * z + m[10]); c += f * (m[6] * x + m[7] * y + m[8] * z + m[11]); } S[k] = a; S[k + 1] = b; S[k + 2] = c; }
 }
 Pele.e = new THREE.Matrix4(); Pele.tmp = new Int32Array(1);
