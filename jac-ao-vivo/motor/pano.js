@@ -47,6 +47,8 @@ class Pano {
         const l = Math.hypot(a, b, c); if (l > 24) { const e = 24 / l; a *= e; b *= e; c *= e; } V[k] = a; V[k + 1] = b; V[k + 2] = c; }
     }
   }
+  /* para que lado e "fora" neste pano: +1 se a normal aponta para longe do meio de cada fileira */
+  lado() { const { C, R, X, Nn } = this; let t = 0; for (let l = 0; l < R; l++) { let cx = 0, cy = 0, cz = 0; for (let c = 0; c < C; c++) { const j = (l * C + c) * 3; cx += X[j]; cy += X[j + 1]; cz += X[j + 2]; } cx /= C; cy /= C; cz /= C; for (let c = 0; c < C; c++) { const j = (l * C + c) * 3; t += (X[j] - cx) * Nn[j] + (X[j + 1] - cy) * Nn[j + 1] + (X[j + 2] - cz) * Nn[j + 2]; } } this.fora = t >= 0 ? 1 : -1; }
   normais() { const { C, R, X, Nn, o, id } = this; for (let l = 0; l < R; l++) for (let c = 0; c < C; c++) { const a = id(o.fecha ? c - 1 : Math.max(0, c - 1), l) * 3, b = id(o.fecha ? c + 1 : Math.min(C - 1, c + 1), l) * 3, u = id(c, Math.max(0, l - 1)) * 3, d = id(c, Math.min(R - 1, l + 1)) * 3, k = id(c, l) * 3, x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2], p = X[d] - X[u], q = X[d + 1] - X[u + 1], r = X[d + 2] - X[u + 2]; let nx = q * z - r * y, ny = r * x - p * z, nz = p * y - q * x; const m = Math.hypot(nx, ny, nz) || 1e-9; Nn[k] = nx / m; Nn[k + 1] = ny / m; Nn[k + 2] = nz / m; } }
   grava() { this.normais(); const { C, R, cd, X, Nn, pos, nor } = this; for (let l = 0; l < R; l++) for (let c = 0; c < cd; c++) { const a = (l * C + c % C) * 3, b = (l * cd + c) * 3; pos[b] = X[a]; pos[b + 1] = X[a + 1]; pos[b + 2] = X[a + 2]; nor[b] = Nn[a]; nor[b + 1] = Nn[a + 1]; nor[b + 2] = Nn[a + 2]; } this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; }
 }
