@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Estudo de rosto</title>
+<meta name="claude:search" content="Estudo de rosto: o rosto de uma personagem anime 3D que pedala na orla, feito para puxar com o dedo. A malha cinza aparece em cima e a personagem pintada embaixo, as duas se mexendo juntas. Há também as vistas de cabelo, com mechas que esticam e voltam, e de corpo, com partes macias que balançam ao andar, correr e pular. Dá para puxar queixo, boca, bochecha, olhos, sobrancelhas e língua, tocar em caras prontas e ver uma sequência de caretas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--fundo:#26242c;--tinta:#f6efe6;--apagado:#3a3742;--amarelo:#ffd23e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo);color:var(--tinta);font:600 16px/1.3 "Baloo 2",ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{display:flex;flex-direction:column}
+#palco{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#mira{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border:2.5px solid var(--amarelo);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .15s}
+#nome{position:absolute;left:0;top:0;transform:translate(-50%,-58px);background:var(--amarelo);color:#26242c;border-radius:9px;padding:1px 9px;font-size:14px;pointer-events:none;opacity:0;white-space:nowrap}
+#dica{position:absolute;left:12px;right:12px;bottom:10px;margin:0;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 4px #000a;pointer-events:none;transition:opacity .4s}
+#doca{display:grid;gap:8px;padding:10px 0 12px;background:var(--fundo)}
+.fila{display:flex;gap:7px;overflow-x:auto;padding:0 12px;scrollbar-width:none}.fila::-webkit-scrollbar{display:none}
+button{font:inherit;color:var(--tinta);background:var(--apagado);border:0;border-radius:13px;min-height:44px;padding:4px 14px;cursor:pointer;flex:none}
+button:focus-visible{outline:3px solid var(--amarelo);outline-offset:-3px}
+button[aria-pressed=true]{background:var(--amarelo);color:#26242c}
+[hidden]{display:none!important}#vista{position:absolute;left:10px;top:10px;display:flex;background:#26242cd9;border-radius:13px}#vista button{background:none;font-size:14px;padding:4px 12px}#vista button[aria-pressed=true]{background:var(--amarelo)}#calor{position:absolute;left:10px;top:62px;font-size:13px;padding:4px 10px;background:#26242cd9}.modos button{background:none;box-shadow:inset 0 -3px 0 var(--apagado);border-radius:0;font-size:17px}.modos button[aria-pressed=true]{background:none;color:var(--amarelo);box-shadow:inset 0 -3px 0 var(--amarelo)}.regua{flex:2 1 0;display:flex;align-items:center;gap:10px;background:var(--apagado);border-radius:13px;min-height:44px;padding:0 14px;font-size:15px}.regua input{flex:1;accent-color:var(--amarelo);height:30px}
+.larga button{flex:1 1 0;padding:4px 6px;font-size:15px}
+#carga{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:6px;background:var(--fundo);z-index:5;transition:opacity .4s}#carga b{font-size:34px;line-height:1.05}
+@media(min-width:900px){#doca{padding-inline:calc(50% - 450px)}.fila{flex-wrap:wrap;justify-content:center}}
+@media(max-height:520px){#doca{padding:6px 0;gap:5px}button{min-height:38px}}
+</style>
+</head>
+<body>
+<div id="palco"><canvas id="tela" aria-label="Rosto da Jac. Puxe o queixo, a boca, os olhos ou a língua. Arraste o fundo para girar a câmera."></canvas><div id="mira"></div><div id="nome"></div><div id="vista" role="group" aria-label="O que mostrar"><button id="v-malha">Malha 3D</button><button id="v-dois">Os dois</button><button id="v-jac">Jac</button></div><button id="calor"></button><p id="dica">Puxe o rosto com o dedo</p></div>
+<div id="doca">
+  <div class="fila larga modos" role="group" aria-label="Parte estudada"><button id="m-rosto">Rosto</button><button id="m-cabelo">Cabelo</button><button id="m-corpo">Corpo</button></div>
+  <div class="fila" id="caras" role="group" aria-label="Caras prontas"></div>
+  <div class="fila" id="movs" role="group" aria-label="Movimentos" hidden></div>
+  <div class="fila larga" id="fRosto"><button id="video" aria-pressed="false">Sequência</button><button id="solta" aria-pressed="false">Volta ao soltar</button></div>
+  <div class="fila larga" id="fCorpo" hidden><label class="regua"><span id="tmola">Maciez</span><input type="range" id="mola" min="0" max="100" value="50"></label><button id="roupa" aria-pressed="false">Roupa solta</button></div>
+</div>
+<div id="carga" role="status"><b>Estudo de rosto</b><span id="aviso">Amaciando a malha…</span></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="jac-dados.js"></script>
+<script src="jac-imagens.js"></script>
+<script src="motor/vento.js"></script>
+<script src="motor/fios.js"></script>
+<script src="motor/pano.js"></script>
+<script src="motor/boneco.js"></script>
+<script src="motor/juntas.js"></script>
+<script src="motor/danca.js"></script>
+<script src="motor/tinta.js"></script>
+<script src="cena.js"></script>
+<script src="jac.js"></script>
+<script src="rosto.js"></script>
+<script src="mole.js"></script>
+<script src="estudo.js"></script>
+</body>
+</html>

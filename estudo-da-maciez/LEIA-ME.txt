@@ -1,0 +1,16 @@
+ESTUDO DE ROSTO e ESTUDO DA MACIEZ (piloto 4, 01/01/2027)
+Separado do Jac ao vivo, da personagem 2, do Godot e dos jogos.
+
+Abrir: descompacte a pasta e de dois cliques em index.html (precisa de internet para o motor 3D).
+
+Tres abas: Rosto, Cabelo e Corpo. Em cima, o que mostrar: Malha 3D, Os dois ou Jac.
+Cor: quanto estica = azul pouco, amarelo medio, vermelho muito. Onde e macio = mapa das partes macias (aba Corpo).
+Rosto   puxe a pele com o dedo; caras prontas; sequencia.
+Cabelo  puxe uma mecha e solte. Amarelo na malha = mecha elastica. Regua: Balanco (zero = o minimo).
+Corpo   andar, correr, pulinho, bracos, agachar, danca, capoeira. Puxe braco, coxa, panturrilha, barriga ou uma mecha. Regua: Maciez.
+
+rosto.js    puxoes do rosto, lingua, dentes, pescoco, caras (CARAS) e sequencia (ROTEIRO)
+mole.js     partes macias (PARTES: uma linha por parte, com balanco, freio e limite) e movimentos (Anda)
+motor/fios.js  cabelo, agora com o elastico
+estudo.js   vistas, dedo, abas e botoes
+O resto e copia da Jac ao vivo versao 13.
